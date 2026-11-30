@@ -2,23 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chess, type Move } from 'chess.js';
 import { buildIndex, bookMoves, matchMove, type RepertoireIndex } from '../lib/repertoire';
 import { buildCandidates, weightedSample } from '../lib/sampling';
-import { getHumanMoves, type HumanSource, type RatingBracket } from '../lib/explorer';
+import { getHumanMoves, poolLabel, type HumanSource, type OpponentPool, type RatingBracket } from '../lib/explorer';
 import { getEngine, type Analysis } from '../lib/engine';
 import { centipawnLoss, finalScore, BLUNDER_CP, MAX_MOVES, movePoints, multiplier, START_LIVES } from '../lib/scoring';
 import { loadLeaks, recordFail, recordSuccess, saveLeaks } from '../lib/leaks';
 import { saveRun } from '../lib/runs';
-import { fenKey, sideToMove, uciOf, uciToSan } from '../lib/chessUtils';
+import { sanToMove, sideToMove, uciOf, uciToSan } from '../lib/chessUtils';
 import { play } from '../lib/sound';
 import type { Leak, Repertoire, RunRecord, Side } from '../lib/types';
 
-export type Phase = 'idle' | 'opponent' | 'mine' | 'checking' | 'feedback' | 'over';
-export type Verdict = 'pending' | 'book' | 'engine' | 'fix' | 'opp';
+export type Phase = 'idle' | 'opponent' | 'mine' | 'checking' | 'feedback' | 'over' | 'done';
+export type Verdict = 'pending' | 'book' | 'engine' | 'miss' | 'free' | 'opp';
 
 export interface PlyEntry {
   san: string;
   verdict: Verdict;
-  /** For corrected moves: what the player actually tried. */
-  missed?: string;
+  /** For missed moves: what you should have played instead. */
+  better?: string;
 }
 
 export interface Feedback {
@@ -53,6 +53,13 @@ export interface RunState {
   evalCp: number | null;
   evalMate: number | null;
   source: HumanSource | 'engine' | 'book' | null;
+  /** Where the opponent's last move came from, e.g. "12,431 games · e.g. Carlsen - Anand, 2014". */
+  sourceInfo: string | null;
+  /** Arrow for the move you should have played (shown until the opponent replies). */
+  hint: { from: string; to: string } | null;
+  /** After the scored run: keep playing the game out, unscored. */
+  freeplay: boolean;
+  freeResult: string | null;
   inBook: boolean;
   feedback: Feedback | null;
   misses: RunMiss[];
@@ -63,6 +70,7 @@ export interface RunState {
 export interface RunConfig {
   rep: Repertoire;
   side: Side;
+  pool: OpponentPool;
   bracket: RatingBracket;
 }
 
@@ -84,6 +92,10 @@ function initial(): RunState {
     evalCp: null,
     evalMate: null,
     source: null,
+    sourceInfo: null,
+    hint: null,
+    freeplay: false,
+    freeResult: null,
     inBook: true,
     feedback: null,
     misses: [],
@@ -149,7 +161,7 @@ export function useRun() {
         openingId: c.rep.id,
         openingName: c.rep.name,
         side: c.side,
-        rating: c.bracket.label,
+        rating: poolLabel(c.pool, c.bracket),
         score,
         depth: s.myMoves,
         correct: s.correct,
@@ -180,6 +192,26 @@ export function useRun() {
 
   const isGameOver = () => game.current.isGameOver();
 
+  /** The game itself ended (mate, stalemate, draw). */
+  const boardOver = useCallback(() => {
+    if (!stateRef.current.freeplay) return finish('gameover');
+    const g = game.current;
+    const mySide = cfg.current?.side ?? 'white';
+    const text = g.isCheckmate()
+      ? sideToMove(g.fen()) === mySide
+        ? 'Checkmate. The opponent wins this one.'
+        : 'Checkmate! You beat the opponent.'
+      : g.isStalemate()
+        ? 'Stalemate: draw.'
+        : g.isThreefoldRepetition()
+          ? 'Draw by repetition.'
+          : g.isInsufficientMaterial()
+            ? 'Draw: insufficient material.'
+            : 'Draw.';
+    play('over');
+    patch({ phase: 'done', freeResult: text, hint: null });
+  }, [finish, patch]);
+
   const opponentTurn = useCallback(
     async (id: number) => {
       const c = cfg.current;
@@ -188,7 +220,7 @@ export function useRun() {
       const fen = game.current.fen();
       const path = sanPath();
       const book = bookMoves(index.current, fen).map((e) => e.san);
-      const [human] = await Promise.all([getHumanMoves(fen, c.bracket), sleep(380)]);
+      const [human] = await Promise.all([getHumanMoves(fen, c.pool, c.bracket), sleep(380)]);
       if (id !== runId.current) return;
 
       const myLeaks = leaks.current.filter((l) => l.openingId === c.rep.id && l.side === c.side);
@@ -215,10 +247,12 @@ export function useRun() {
         source = 'engine';
       }
       if (!pick) {
-        finish('gameover');
+        boardOver();
         return;
       }
       const m = game.current.move(pick);
+      const sourceInfo =
+        source !== 'engine' && human.games ? `${human.games.toLocaleString()} games here${human.topGame ? ` · e.g. ${human.topGame}` : ''}` : null;
       play('move');
       const inBook = bookMoves(index.current, game.current.fen()).length > 0;
       patch((s) => ({
@@ -226,15 +260,17 @@ export function useRun() {
         lastMove: { from: m.from, to: m.to },
         plies: [...s.plies, { san: m.san, verdict: 'opp' }],
         source,
+        sourceInfo,
         inBook,
+        hint: null,
       }));
       if (isGameOver()) {
-        finish('gameover');
+        boardOver();
         return;
       }
       prepareMyTurn(id);
     },
-    [finish, patch, prepareMyTurn],
+    [boardOver, patch, prepareMyTurn],
   );
 
   const afterMyMove = useCallback(
@@ -242,10 +278,10 @@ export function useRun() {
       if (id !== runId.current) return;
       if (livesLeft <= 0) return finish('lives');
       if (movesDone >= MAX_MOVES) return finish('depth');
-      if (isGameOver()) return finish('gameover');
+      if (isGameOver()) return boardOver();
       void opponentTurn(id);
     },
-    [finish, opponentTurn],
+    [boardOver, finish, opponentTurn],
   );
 
   const start = useCallback(
@@ -269,10 +305,26 @@ export function useRun() {
   );
 
   const quit = useCallback(() => {
-    if (stateRef.current.phase === 'idle' || stateRef.current.phase === 'over') return;
+    const ph = stateRef.current.phase;
+    if (ph === 'idle' || ph === 'over' || ph === 'done') return;
     runId.current++;
+    if (stateRef.current.freeplay) {
+      patch({ phase: 'done', freeResult: 'Game stopped.', hint: null });
+      return;
+    }
     finish('quit');
-  }, [finish]);
+  }, [finish, patch]);
+
+  /** After the scored run: continue the same game, unscored, to try to beat the opponent. */
+  const playOn = useCallback(() => {
+    const c = cfg.current;
+    if (!c || stateRef.current.phase !== 'over' || game.current.isGameOver()) return;
+    runId.current++;
+    const id = runId.current;
+    patch({ freeplay: true, freeResult: null, hint: null, feedback: null });
+    if (sideToMove(game.current.fen()) === c.side) prepareMyTurn(id);
+    else void opponentTurn(id);
+  }, [opponentTurn, patch, prepareMyTurn]);
 
   const reset = useCallback(() => {
     runId.current++;
@@ -280,6 +332,64 @@ export function useRun() {
     stateRef.current = initial();
     setState(stateRef.current);
   }, []);
+
+  type Judged =
+    | { ok: true; how: 'book' | 'engine'; note?: string }
+    | { ok: false; correct: string; reason: 'book' | 'engine'; title: string; detail: string };
+
+  /** Stockfish verdict for a move: ok, or the better move and how much was lost. Null if the run moved on. */
+  const judge = useCallback(
+    async (id: number, fenBefore: string, fenAfter: string, m: Move): Promise<Judged | null> => {
+      const before = await (prefetch.current ?? getEngine().analyze(fenBefore, 12));
+      if (id !== runId.current) return null;
+      const best = before?.best ?? null;
+      const bestLine = before?.lines[0];
+      if (!before || !best || !bestLine) return { ok: true, how: 'engine', note: 'engine unavailable' };
+      if (best === uciOf(m)) return { ok: true, how: 'engine', note: 'engine top choice' };
+      const after = await getEngine().analyze(fenAfter, 12);
+      if (id !== runId.current) return null;
+      const afterTop = after?.lines[0];
+      const mine = game.current.isCheckmate() ? 30000 : afterTop ? -afterTop.cp : bestLine.cp;
+      const loss = centipawnLoss(bestLine.cp, mine);
+      const e = whitePov(after);
+      if (e.cp !== null) patch({ evalCp: e.cp, evalMate: e.mate });
+      if (loss < BLUNDER_CP) return { ok: true, how: 'engine', note: loss > 30 ? `-${fmtPawns(loss)} but playable` : 'solid' };
+      const bestSan = uciToSan(fenBefore, best) ?? best;
+      return {
+        ok: false,
+        correct: bestSan,
+        reason: 'engine',
+        title: `Better was ${bestSan}`,
+        detail: loss >= 20000 ? `${m.san} walks into mate. Play on and fight!` : `${m.san} drops ${fmtPawns(loss)} pawns. Play on from here.`,
+      };
+    },
+    [patch],
+  );
+
+  /** Free play: no lives or points, but Stockfish still points out better moves. */
+  const freeMove = useCallback(
+    async (id: number, fenBefore: string, fenAfter: string, m: Move) => {
+      const j = await judge(id, fenBefore, fenAfter, m);
+      if (!j || id !== runId.current) return;
+      const hintMove = j.ok ? null : sanToMove(fenBefore, j.correct);
+      const better = j.ok ? undefined : j.correct;
+      patch((s) => ({
+        plies: s.plies.map((p, i) => (i === s.plies.length - 1 ? { ...p, verdict: better ? 'miss' : 'free', better } : p)),
+        hint: hintMove ? { from: hintMove.from, to: hintMove.to } : null,
+      }));
+      if (j.ok) {
+        say('good', 'Good move', j.note ? `Stockfish: ${j.note}` : undefined);
+      } else {
+        play('bad');
+        say('bad', j.title, j.detail);
+        await sleep(900);
+        if (id !== runId.current) return;
+      }
+      if (isGameOver()) return boardOver();
+      void opponentTurn(id);
+    },
+    [boardOver, judge, opponentTurn, patch, say],
+  );
 
   /** Returns true if the move was legal and accepted for judging. */
   const tryMove = useCallback(
@@ -298,11 +408,16 @@ export function useRun() {
       const path = game.current.history().slice(0, -1);
       const fenAfter = game.current.fen();
       play('move');
-      patch((s) => ({ phase: 'checking', fen: fenAfter, lastMove: { from: m.from, to: m.to }, plies: [...s.plies, { san: m.san, verdict: 'pending' }] }));
+      patch((s) => ({ phase: 'checking', fen: fenAfter, hint: null, lastMove: { from: m.from, to: m.to }, plies: [...s.plies, { san: m.san, verdict: 'pending' }] }));
+
+      if (stateRef.current.freeplay) {
+        void freeMove(id, fenBefore, fenAfter, m);
+        return true;
+      }
 
       void (async () => {
         const match = matchMove(index.current, fenBefore, m.san);
-        let verdict: { ok: true; how: 'book' | 'engine'; note?: string } | { ok: false; correct: string; reason: 'book' | 'engine'; title: string; detail: string };
+        let verdict: Judged;
 
         if (match.kind === 'book') {
           verdict = { ok: true, how: 'book', note: match.entry.lines[0] };
@@ -313,39 +428,13 @@ export function useRun() {
             ok: false,
             correct: exp.san,
             reason: 'book',
-            title: `Book move: ${exp.san}`,
-            detail: `${m.san} leaves your repertoire (${exp.lines[0]})${others.length ? ` · also: ${others.join(', ')}` : ''}.`,
+            title: `Your book move was ${exp.san}`,
+            detail: `${m.san} leaves your repertoire (${exp.lines[0]})${others.length ? ` · also: ${others.join(', ')}` : ''}. Keep playing from here.`,
           };
         } else {
-          const before = await (prefetch.current ?? getEngine().analyze(fenBefore, 12));
-          if (id !== runId.current) return;
-          const best = before?.best ?? null;
-          const bestLine = before?.lines[0];
-          if (!before || !best || !bestLine) {
-            verdict = { ok: true, how: 'engine', note: 'engine unavailable' };
-          } else if (best === uciOf(m)) {
-            verdict = { ok: true, how: 'engine', note: 'engine top choice' };
-          } else {
-            const after = await getEngine().analyze(fenAfter, 12);
-            if (id !== runId.current) return;
-            const afterTop = after?.lines[0];
-            const mine = game.current.isCheckmate() ? 30000 : afterTop ? -afterTop.cp : bestLine.cp;
-            const loss = centipawnLoss(bestLine.cp, mine);
-            const e = whitePov(after);
-            if (e.cp !== null) patch({ evalCp: e.cp, evalMate: e.mate });
-            if (loss >= BLUNDER_CP) {
-              const bestSan = uciToSan(fenBefore, best) ?? best;
-              verdict = {
-                ok: false,
-                correct: bestSan,
-                reason: 'engine',
-                title: `Engine: ${bestSan}`,
-                detail: loss >= 20000 ? `${m.san} walks into mate.` : `${m.san} drops ${fmtPawns(loss)} pawns vs the best move.`,
-              };
-            } else {
-              verdict = { ok: true, how: 'engine', note: loss > 30 ? `-${fmtPawns(loss)} but playable` : 'solid' };
-            }
-          }
+          const j = await judge(id, fenBefore, fenAfter, m);
+          if (!j) return;
+          verdict = j;
         }
         if (id !== runId.current) return;
 
@@ -368,7 +457,6 @@ export function useRun() {
             pulse: s.pulse + 1,
             plies: s.plies.map((p, i) => (i === s.plies.length - 1 ? { ...p, verdict: how } : p)),
           };
-          stateRef.current = { ...s, ...next };
           patch(next);
           say('good', `+${pts}${comboUp ? `  ·  x${multiplier(streak)} combo!` : ''}`, how === 'book' ? `Book · ${verdict.note ?? ''}` : `Off-book · ${verdict.note ?? 'engine approves'}`);
           afterMyMove(id, movesDone, s.lives);
@@ -383,40 +471,33 @@ export function useRun() {
         saveLeaks(leaks.current);
         play('bad');
         const miss: RunMiss = { path, fen: fenBefore, myMove: m.san, correctMove: verdict.correct, reason: verdict.reason, text: verdict.detail };
-        const next = {
-          phase: 'feedback' as const,
+        const hintMove = sanToMove(fenBefore, verdict.correct);
+        const better = verdict.correct;
+        patch((st) => ({
+          phase: 'feedback',
           lives,
           streak: 0,
-          mistakes: s.mistakes + 1,
+          mistakes: st.mistakes + 1,
           myMoves: movesDone,
-          misses: [...s.misses, miss],
-        };
-        stateRef.current = { ...s, ...next };
-        patch(next);
+          misses: [...st.misses, miss],
+          hint: hintMove ? { from: hintMove.from, to: hintMove.to } : null,
+          plies: st.plies.map((p, i) => (i === st.plies.length - 1 ? { ...p, verdict: 'miss', better } : p)),
+        }));
         say('bad', verdict.title, verdict.detail);
 
-        await sleep(1150);
+        // Your move stays on the board: pause so the better move (arrow) sinks in, then play on from your position.
+        await sleep(1100);
         if (id !== runId.current) return;
-        // Take back and play the right move so the run continues down the correct path.
-        game.current.undo();
-        const fix = game.current.move(verdict.correct);
-        const fixed = {
-          fen: game.current.fen(),
-          lastMove: { from: fix.from, to: fix.to },
-          plies: [...stateRef.current.plies.slice(0, -1), { san: fix.san, verdict: 'fix' as const, missed: m.san }],
-        };
-        stateRef.current = { ...stateRef.current, ...fixed };
-        patch(fixed);
         afterMyMove(id, movesDone, lives);
       })();
       return true;
     },
-    [afterMyMove, patch, say],
+    [afterMyMove, freeMove, judge, patch, say],
   );
 
   useEffect(() => () => {
     runId.current++;
   }, []);
 
-  return { state, start, tryMove, quit, reset, game, fenKey };
+  return { state, start, tryMove, quit, reset, playOn, game };
 }

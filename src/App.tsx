@@ -6,7 +6,7 @@ import { RepertoireEditor } from './screens/RepertoireEditor';
 import { useRun } from './hooks/useRun';
 import { loadSettings, saveSettings, type Settings } from './lib/settings';
 import { loadRepertoires, saveRepertoires } from './lib/repertoire';
-import { RATING_BRACKETS } from './lib/explorer';
+import { RATING_BRACKETS, poolLabel } from './lib/explorer';
 import { setSoundEnabled } from './lib/sound';
 import { getEngine } from './lib/engine';
 import type { Repertoire } from './lib/types';
@@ -47,7 +47,7 @@ export function App() {
   const startRun = () => {
     if (!rep) return;
     setTab('play');
-    run.start({ rep, side: settings.side, bracket });
+    run.start({ rep, side: settings.side, pool: settings.pool, bracket });
   };
 
   return (
@@ -84,7 +84,7 @@ export function App() {
               run={run}
               rep={rep}
               side={settings.side}
-              bracketLabel={bracket.label}
+              bracketLabel={poolLabel(settings.pool, bracket)}
               onAgain={startRun}
               onMenu={run.reset}
               onLeaks={() => setTab('leaks')}

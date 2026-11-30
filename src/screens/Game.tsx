@@ -3,7 +3,6 @@ import { Board } from '../components/Board';
 import { Combo, Depth, EvalBar, Hearts } from '../components/Hud';
 import { MoveList } from '../components/MoveList';
 import type { useRun } from '../hooks/useRun';
-import { sanToMove } from '../lib/chessUtils';
 import { toPgn } from '../lib/pgn';
 import { DEPTH_BONUS, streakBonus } from '../lib/scoring';
 import type { Repertoire, Side } from '../lib/types';
@@ -19,8 +18,9 @@ interface Props {
 }
 
 const SOURCE_LABEL: Record<string, string> = {
-  lichess: 'Lichess humans',
-  cache: 'Lichess humans · cached',
+  lichess: 'Lichess players',
+  masters: 'Grandmaster games',
+  cache: 'Game database · cached',
   offline: 'Offline human book',
   book: 'Your repertoire',
   engine: 'Stockfish (no human data)',
@@ -38,10 +38,12 @@ export function Game({ run, rep, side, bracketLabel, onAgain, onMenu, onLeaks }:
     return () => clearTimeout(t);
   }, [s.feedback]);
 
-  const lastMiss = s.phase === 'feedback' ? s.misses.at(-1) : undefined;
-  const missArrow = lastMiss ? sanToMove(lastMiss.fen, lastMiss.correctMove) : null;
   const status =
-    s.phase === 'opponent'
+    s.phase === 'done'
+      ? s.freeResult ?? 'Game over'
+      : s.freeplay && s.phase === 'mine'
+        ? 'Free play: try to beat the opponent'
+        : s.phase === 'opponent'
       ? 'Opponent is thinking…'
       : s.phase === 'checking'
         ? 'Judging your move…'
@@ -50,7 +52,7 @@ export function Game({ run, rep, side, bracketLabel, onAgain, onMenu, onLeaks }:
             ? 'Your move — stay in book'
             : 'Your move — off-book, engine is judging'
           : s.phase === 'feedback'
-            ? 'Showing the right move…'
+            ? 'Note the better move, then play on…'
             : '';
 
   return (
@@ -75,9 +77,9 @@ export function Game({ run, rep, side, bracketLabel, onAgain, onMenu, onLeaks }:
             interactive={s.phase === 'mine'}
             onMove={tryMove}
             lastMove={s.lastMove}
-            arrows={missArrow ? [{ from: missArrow.from, to: missArrow.to, color: 'rgba(200,245,60,0.9)' }] : []}
+            arrows={s.hint ? [{ from: s.hint.from, to: s.hint.to, color: 'rgba(200,245,60,0.9)' }] : []}
           />
-          {s.phase === 'over' && s.result && <Summary run={run} onAgain={onAgain} onMenu={onMenu} onLeaks={onLeaks} />}
+          {s.phase === 'over' && s.result && !s.freeplay && <Summary run={run} onAgain={onAgain} onMenu={onMenu} onLeaks={onLeaks} />}
         </div>
       </div>
 
@@ -103,18 +105,36 @@ export function Game({ run, rep, side, bracketLabel, onAgain, onMenu, onLeaks }:
               {side === 'white' ? 'White' : 'Black'} · {bracketLabel}
             </span>
           </div>
-          <span className={`tag ${s.inBook ? 'tag-book' : 'tag-off'}`}>{s.inBook ? 'in book' : 'off book'}</span>
+          {s.freeplay ? (
+            <span className="tag tag-free">free play</span>
+          ) : (
+            <span className={`tag ${s.inBook ? 'tag-book' : 'tag-off'}`}>{s.inBook ? 'in book' : 'off book'}</span>
+          )}
         </div>
         <div className="status">
           <span className={`status-dot ph-${s.phase}`} />
           {status || (s.phase === 'over' ? 'Run over' : '')}
         </div>
-        <div className="muted small">Opponent: {s.source ? SOURCE_LABEL[s.source] : '—'}</div>
+        <div className="muted small">
+          Opponent: {s.source ? SOURCE_LABEL[s.source] : '—'}
+          {s.sourceInfo && <div className="source-info">{s.sourceInfo}</div>}
+        </div>
         <MoveList plies={s.plies} />
-        {s.phase !== 'over' && (
-          <button className="btn ghost" onClick={run.quit}>
-            End run
-          </button>
+        {s.phase === 'done' ? (
+          <div className="panel-actions">
+            <button className="btn primary" onClick={onAgain}>
+              New run
+            </button>
+            <button className="btn ghost" onClick={onMenu}>
+              Menu
+            </button>
+          </div>
+        ) : (
+          s.phase !== 'over' && (
+            <button className="btn ghost" onClick={run.quit}>
+              {s.freeplay ? 'Stop game' : 'End run'}
+            </button>
+          )
         )}
       </aside>
     </div>
@@ -163,7 +183,12 @@ function Summary({ run, onAgain, onMenu, onLeaks }: Pick<Props, 'run' | 'onAgain
         </div>
       )}
       <div className="summary-actions">
-        <button className="btn primary" onClick={onAgain}>
+        {!run.game.current.isGameOver() && (
+          <button className="btn primary" onClick={run.playOn} title="Keep playing this game, unscored, to try to beat the opponent">
+            Play it out
+          </button>
+        )}
+        <button className={`btn ${run.game.current.isGameOver() ? 'primary' : ''}`} onClick={onAgain}>
           Run it back
         </button>
         <button className="btn" onClick={onLeaks}>

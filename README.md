@@ -1,8 +1,9 @@
 # Gambit Run
 
-A roguelike chess opening trainer. Pick a side, an opening and an opponent rating, then survive
-12 moves with 3 lives. The opponent doesn't follow a script: at each position it samples a reply from
-real human move frequencies, and it leans toward the positions where you've failed before.
+A roguelike chess opening trainer. Pick a side, an opening and an opponent (grandmasters or club
+players at a rating), then survive 12 moves with 3 lives. The opponent doesn't follow a script: at each
+position it samples a reply from real game frequencies, and it leans toward the positions where you've
+failed before.
 
 ## Run it
 
@@ -20,28 +21,35 @@ Node 18+ is required.
 | Rule | Detail |
 | --- | --- |
 | Lives | 3. You lose one if you **leave your repertoire** (book position, different move) or play a move Stockfish rates **≥ 1.0 pawn worse** than the best move (off-book positions). |
-| After a mistake | The correct move is shown with an arrow and a one-line reason, then played for you, and the run continues. |
+| After a mistake | Your move **stays on the board**. The better move is shown as an arrow plus a one-line reason (and in the move list), then the game goes on from your actual position, and the opponent will punish it if it can. |
 | End | After your 12th move, or when lives reach 0. |
+| Play it out | From the end-of-run screen, keep playing the same game, unscored, until mate or a draw. Stockfish still points out better moves. |
 | Score | `10 × combo` per correct move (combo goes up ×0.5 every 3 correct moves in a row, max ×4) + `5 × depth` + `best streak²`. |
-| Opponent | In book, it only picks replies from your repertoire, weighted by how often humans play them. Off-book, it picks popular human moves. With no data, it plays a near-best Stockfish move. |
+| Opponent | In book, it only picks replies from your repertoire, weighted by how often they're played in the chosen database. Off-book, it plays the popular moves from that database. With no data, it plays a near-best Stockfish move. |
 | Leaks | Every miss is stored (FEN, your move, the right move, count). Branches leading to your leaks get more weight. Getting a leak right halves its weight (spaced repetition). |
 
 You can train any opening from either side. For example, picking **Black + Italian** means you answer
 with the Black moves of the Italian lines.
 
-## Human move data (Lichess)
+## Opponent data
 
-The Lichess opening explorer (`explorer.lichess.ovh`) now requires a personal API token. Without one,
-the app uses a bundled offline book ([src/data/fallbackBook.json](src/data/fallbackBook.json)) plus
-Stockfish, so it always works offline.
+**Grandmasters (default):** replies come from the Lichess *masters* database: over-the-board games
+between 2200+ FIDE players. It needs no token. The panel shows how many master games reached the
+position and a notable one (e.g. "Carlsen – Anand, 2014").
 
-To use live data, create a token at lichess.org → Preferences → API access tokens (no scopes needed), then either:
+**Club players:** replies come from Lichess blitz/rapid games at the rating bracket you pick. This
+endpoint now requires a personal API token.
+
+If either source is unreachable, the app uses a bundled offline book
+([src/data/fallbackBook.json](src/data/fallbackBook.json)) plus Stockfish, so it always works offline.
+
+To use live club-player data, create a token at lichess.org → Preferences → API access tokens (no scopes needed), then either:
 
 - paste it in the app (Run screen → "use live data"), stored only in your browser, or
 - create `.env.local` with `VITE_LICHESS_TOKEN=lip_xxx` and restart `npm run dev`.
 
-Responses are cached in `localStorage` per position and rating bracket. If the request fails (401,
-timeout, offline), the app falls back to the offline book.
+Responses are cached in `localStorage` per position and pool/rating bracket. If a request fails (401,
+rate limit, timeout, offline), the app falls back to the offline book.
 
 ## Adding openings
 

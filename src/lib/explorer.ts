@@ -18,11 +18,29 @@ export const RATING_BRACKETS: RatingBracket[] = [
   { id: 'expert', label: '2200+', ratings: [2200, 2500] },
 ];
 
-export type HumanSource = 'lichess' | 'cache' | 'offline' | 'none';
+/** Who the opponent imitates: Lichess players at a rating, or over-the-board master games (2200+ FIDE). */
+export type OpponentPool = 'lichess' | 'masters';
+
+export function poolLabel(pool: OpponentPool, bracket: RatingBracket): string {
+  return pool === 'masters' ? 'Grandmasters' : bracket.label;
+}
+
+export type HumanSource = 'lichess' | 'masters' | 'cache' | 'offline' | 'none';
 
 export interface HumanMoves {
   moves: MoveCount[] | null;
   source: HumanSource;
+  /** Games played from this position in the database. */
+  games?: number;
+  /** A notable game that reached this position, e.g. "Carlsen - Anand, 2014". */
+  topGame?: string;
+}
+
+interface Cached {
+  t: number;
+  m: MoveCount[];
+  g?: number;
+  top?: string;
 }
 
 const TOKEN_KEY = 'gr.lichessToken';
@@ -92,17 +110,29 @@ interface ExplorerMove {
   black: number;
 }
 
-function cacheKey(fen: string, bracket: RatingBracket): string {
-  return `${CACHE_PREFIX}${bracket.id}.${fenKey(fen)}`;
+interface ExplorerPlayer {
+  name?: string;
 }
 
-function readCache(fen: string, bracket: RatingBracket): MoveCount[] | null {
-  const v = loadJSON<{ t: number; m: MoveCount[] } | null>(cacheKey(fen, bracket), null);
-  return v && Array.isArray(v.m) ? v.m : null;
+interface ExplorerResponse {
+  white?: number;
+  draws?: number;
+  black?: number;
+  moves?: ExplorerMove[];
+  topGames?: { white?: ExplorerPlayer; black?: ExplorerPlayer; year?: number }[];
 }
 
-function writeCache(fen: string, bracket: RatingBracket, moves: MoveCount[]): void {
-  if (!saveJSON(cacheKey(fen, bracket), { t: Date.now(), m: moves }) || Math.random() < 0.05) pruneCache();
+function cacheKey(fen: string, pool: OpponentPool, bracket: RatingBracket): string {
+  return `${CACHE_PREFIX}${pool === 'masters' ? 'masters' : bracket.id}.${fenKey(fen)}`;
+}
+
+function readCache(key: string): Cached | null {
+  const v = loadJSON<Cached | null>(key, null);
+  return v && Array.isArray(v.m) ? v : null;
+}
+
+function writeCache(key: string, value: Cached): void {
+  if (!saveJSON(key, value) || Math.random() < 0.05) pruneCache();
 }
 
 function pruneCache(): void {
@@ -112,26 +142,51 @@ function pruneCache(): void {
   for (const { k } of dated.slice(0, keys.length - MAX_CACHE / 2)) removeKey(k);
 }
 
-async function fetchLive(fen: string, bracket: RatingBracket): Promise<MoveCount[] | null> {
+/** Masters requests back off for a while after a rate-limit or network failure. */
+let mastersPausedUntil = 0;
+
+function surname(name?: string): string {
+  if (!name) return '?';
+  return name.split(',')[0]!.trim();
+}
+
+export function parseExplorer(data: ExplorerResponse): Omit<Cached, 't'> {
+  const m = (data.moves ?? []).map((x) => ({ san: x.san, count: x.white + x.draws + x.black }));
+  const g = (data.white ?? 0) + (data.draws ?? 0) + (data.black ?? 0);
+  const tg = data.topGames?.[0];
+  const top = tg ? `${surname(tg.white?.name)} – ${surname(tg.black?.name)}${tg.year ? `, ${tg.year}` : ''}` : undefined;
+  return { m, g, top };
+}
+
+async function fetchLive(fen: string, pool: OpponentPool, bracket: RatingBracket): Promise<Omit<Cached, 't'> | null> {
   const token = getToken();
-  if (!token || rejected) return null;
-  const url =
-    'https://explorer.lichess.ovh/lichess?variant=standard' +
-    `&fen=${encodeURIComponent(fen)}` +
-    `&ratings=${bracket.ratings.join(',')}` +
-    '&speeds=blitz,rapid&moves=12&topGames=0&recentGames=0';
+  let url: string;
+  if (pool === 'masters') {
+    if (Date.now() < mastersPausedUntil) return null;
+    url = `https://explorer.lichess.ovh/masters?fen=${encodeURIComponent(fen)}&moves=12&topGames=1`;
+  } else {
+    if (!token || rejected) return null;
+    url =
+      'https://explorer.lichess.ovh/lichess?variant=standard' +
+      `&fen=${encodeURIComponent(fen)}` +
+      `&ratings=${bracket.ratings.join(',')}` +
+      '&speeds=blitz,rapid&moves=12&topGames=0&recentGames=0';
+  }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 5000);
   try {
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: ctrl.signal });
-    if (res.status === 401 || res.status === 403) {
+    const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: ctrl.signal });
+    if (pool === 'lichess' && (res.status === 401 || res.status === 403)) {
       rejected = true;
       return null;
     }
-    if (!res.ok) return null;
-    const data = (await res.json()) as { moves?: ExplorerMove[] };
-    return (data.moves ?? []).map((m) => ({ san: m.san, count: m.white + m.draws + m.black }));
+    if (!res.ok) {
+      if (pool === 'masters') mastersPausedUntil = Date.now() + 60_000;
+      return null;
+    }
+    return parseExplorer((await res.json()) as ExplorerResponse);
   } catch {
+    if (pool === 'masters') mastersPausedUntil = Date.now() + 30_000;
     return null;
   } finally {
     clearTimeout(timer);
@@ -139,16 +194,19 @@ async function fetchLive(fen: string, bracket: RatingBracket): Promise<MoveCount
 }
 
 /**
- * Human reply frequencies for a position: cache -> live Lichess (if a token is set)
- * -> bundled offline book. Never throws.
+ * Reply frequencies for a position: cache -> live Lichess explorer (masters needs no token,
+ * Lichess-player data does) -> bundled offline book. Never throws.
  */
-export async function getHumanMoves(fen: string, bracket: RatingBracket): Promise<HumanMoves> {
-  const cached = readCache(fen, bracket);
-  if (cached) return { moves: cached, source: 'cache' };
-  const live = await fetchLive(fen, bracket);
-  if (live && live.length) {
-    writeCache(fen, bracket, live);
-    return { moves: live, source: 'lichess' };
+export async function getHumanMoves(fen: string, pool: OpponentPool, bracket: RatingBracket): Promise<HumanMoves> {
+  const key = cacheKey(fen, pool, bracket);
+  const cached = readCache(key);
+  if (cached) return { moves: cached.m, source: 'cache', games: cached.g, topGame: cached.top };
+  const live = await fetchLive(fen, pool, bracket);
+  if (live) {
+    writeCache(key, { t: Date.now(), ...live });
+    if (live.m.length) return { moves: live.m, source: pool, games: live.g, topGame: live.top };
+    // Database knows this position but nobody played on from it: let the engine take over.
+    return { moves: null, source: 'none' };
   }
   const off = offlineMoves(fen);
   if (off) return { moves: off, source: 'offline' };

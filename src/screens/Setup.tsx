@@ -80,22 +80,43 @@ export function Setup({ reps, settings, onChange, onStart }: Props) {
       </section>
 
       <section className="setup-block">
-        <h2>Opponent rating</h2>
-        <div className="chips">
-          {RATING_BRACKETS.map((b) => (
-            <button key={b.id} className={`chip ${settings.bracketId === b.id ? 'on' : ''}`} onClick={() => set({ bracketId: b.id })}>
-              {b.label}
-            </button>
-          ))}
-        </div>
-        <div className="source-line">
-          <span className={`dot ${live ? 'ok' : 'off'}`} />
-          {live ? 'Live Lichess explorer data (cached locally)' : 'Offline human book + Stockfish'}
-          <button className="linkish" onClick={() => setShowToken((v) => !v)}>
-            {showToken ? 'hide' : live ? 'token' : 'use live data'}
+        <h2>Opponent</h2>
+        <div className="pool-pick">
+          <button className={`pool ${settings.pool === 'masters' ? 'on' : ''}`} onClick={() => set({ pool: 'masters' })}>
+            <b>Grandmasters</b>
+            <span>Replies sampled from over-the-board master games (2200+ FIDE), live from the Lichess masters database.</span>
+          </button>
+          <button className={`pool ${settings.pool === 'lichess' ? 'on' : ''}`} onClick={() => set({ pool: 'lichess' })}>
+            <b>Club players</b>
+            <span>Replies sampled from Lichess blitz &amp; rapid games at the rating you pick.</span>
           </button>
         </div>
-        {showToken && (
+        {settings.pool === 'lichess' && (
+          <div className="chips">
+            {RATING_BRACKETS.map((b) => (
+              <button key={b.id} className={`chip ${settings.bracketId === b.id ? 'on' : ''}`} onClick={() => set({ bracketId: b.id })}>
+                {b.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="source-line">
+          {settings.pool === 'masters' ? (
+            <>
+              <span className="dot ok" />
+              Live master games database (cached locally, offline book if unreachable)
+            </>
+          ) : (
+            <>
+              <span className={`dot ${live ? 'ok' : 'off'}`} />
+              {live ? 'Live Lichess explorer data (cached locally)' : 'Offline human book + Stockfish'}
+              <button className="linkish" onClick={() => setShowToken((v) => !v)}>
+                {showToken ? 'hide' : live ? 'token' : 'use live data'}
+              </button>
+            </>
+          )}
+        </div>
+        {showToken && settings.pool === 'lichess' && (
           <div className="token-box">
             <p>
               The Lichess opening explorer needs a personal API token. Create one (no scopes needed) at lichess.org → Preferences →

@@ -27,9 +27,9 @@ export function MoveList({ plies }: { plies: PlyEntry[] }) {
 function Ply({ p }: { p: PlyEntry | undefined }) {
   if (!p) return <span className="ply" />;
   return (
-    <span className={`ply v-${p.verdict}`} title={p.missed ? `You played ${p.missed}` : undefined}>
-      {p.missed && <s>{p.missed}</s>}
+    <span className={`ply v-${p.verdict}`} title={p.better ? `Better was ${p.better}` : undefined}>
       {p.san}
+      {p.better && <em className="better">{p.better}</em>}
     </span>
   );
 }
