@@ -4,7 +4,7 @@ import { buildIndex, bookMoves, matchMove, type RepertoireIndex } from '../lib/r
 import { buildCandidates, weightedSample } from '../lib/sampling';
 import { getHumanMoves, getTheory, poolLabel, type HumanSource, type OpponentPool, type RatingBracket } from '../lib/explorer';
 import { getEngine, strengthFor, type Analysis } from '../lib/engine';
-import { centipawnLoss, finalScore, BLUNDER_CP, MAX_MOVES, movePoints, multiplier, START_LIVES } from '../lib/scoring';
+import { BOOK_LEAVE_COST, centipawnLoss, finalScore, gradeMove, HEART_COST, MAX_MOVES, movePoints, multiplier, START_LIVES } from '../lib/scoring';
 import { loadLeaks, recordFail, recordSuccess, saveLeaks } from '../lib/leaks';
 import { saveRun } from '../lib/runs';
 import { sanToMove, sideToMove, uciOf, uciToSan } from '../lib/chessUtils';
@@ -13,7 +13,7 @@ import { coach } from '../lib/coach';
 import type { Leak, Repertoire, RunRecord, Side } from '../lib/types';
 
 export type Phase = 'idle' | 'opponent' | 'mine' | 'checking' | 'feedback' | 'over' | 'done';
-export type Verdict = 'pending' | 'book' | 'engine' | 'miss' | 'free' | 'opp';
+export type Verdict = 'pending' | 'book' | 'engine' | 'inacc' | 'miss' | 'free' | 'opp';
 
 export interface PlyEntry {
   san: string;
@@ -362,9 +362,10 @@ export function useRun() {
     setState(stateRef.current);
   }, []);
 
+  /** ok: the move stands (an inaccuracy carries `better`). Not ok: `cost` hearts are lost. */
   type Judged =
-    | { ok: true; how: 'book' | 'engine'; note?: string; line?: string }
-    | { ok: false; correct: string; reason: 'book' | 'engine'; title: string; detail: string };
+    | { ok: true; how: 'book' | 'engine'; note?: string; line?: string; better?: string }
+    | { ok: false; correct: string; reason: 'book' | 'engine'; title: string; detail: string; cost: number };
 
   /** Stockfish verdict for a move: ok, or the better move and how much was lost. Null if the run moved on. */
   const judge = useCallback(
@@ -382,14 +383,19 @@ export function useRun() {
       const loss = centipawnLoss(bestLine.cp, mine);
       const e = whitePov(after);
       if (e.cp !== null) patch({ evalCp: e.cp, evalMate: e.mate });
-      if (loss < BLUNDER_CP) return { ok: true, how: 'engine', note: loss > 30 ? coach.enginePlayable(fmtPawns(loss)) : coach.engineSolid() };
+      // Judge like a person would: by how much your winning chances dropped, not raw pawns.
+      const grade = gradeMove(bestLine.cp, mine);
       const bestSan = uciToSan(fenBefore, best) ?? best;
+      if (grade === 'good') return { ok: true, how: 'engine', note: loss > 30 ? coach.enginePlayable(fmtPawns(loss)) : coach.engineSolid() };
+      if (grade === 'inaccuracy') return { ok: true, how: 'engine', note: coach.inaccuracy(bestSan), better: bestSan };
+      const blunder = grade === 'blunder';
       return {
         ok: false,
         correct: bestSan,
         reason: 'engine',
-        title: coach.blunder(bestSan),
-        detail: loss >= 20000 ? coach.mateDetail(m.san) : coach.blunderDetail(m.san, fmtPawns(loss)),
+        cost: HEART_COST[grade],
+        title: blunder ? coach.blunder(bestSan) : coach.mistake(bestSan),
+        detail: loss >= 20000 ? coach.mateDetail(m.san) : blunder ? coach.blunderDetail(m.san, fmtPawns(loss)) : coach.mistakeDetail(m.san, fmtPawns(loss)),
       };
     },
     [patch],
@@ -400,14 +406,15 @@ export function useRun() {
     async (id: number, fenBefore: string, fenAfter: string, m: Move) => {
       const j = await judge(id, fenBefore, fenAfter, m);
       if (!j || id !== runId.current) return;
-      const hintMove = j.ok ? null : sanToMove(fenBefore, j.correct);
-      const better = j.ok ? undefined : j.correct;
+      const better = j.ok ? j.better : j.correct;
+      const hintMove = better ? sanToMove(fenBefore, better) : null;
+      const verdict: Verdict = j.ok ? (j.better ? 'inacc' : 'free') : 'miss';
       patch((s) => ({
-        plies: s.plies.map((p, i) => (i === s.plies.length - 1 ? { ...p, verdict: better ? 'miss' : 'free', better } : p)),
+        plies: s.plies.map((p, i) => (i === s.plies.length - 1 ? { ...p, verdict, better } : p)),
         hint: hintMove ? { from: hintMove.from, to: hintMove.to } : null,
       }));
       if (j.ok) {
-        say('good', coach.freeGood(), j.note);
+        say(j.better ? 'info' : 'good', j.better ? (j.note ?? coach.freeGood()) : coach.freeGood(), j.better ? coach.inaccuracyDetail() : j.note);
       } else {
         play('bad');
         say('bad', j.title, j.detail);
@@ -451,14 +458,18 @@ export function useRun() {
         if (match.kind === 'book') {
           verdict = { ok: true, how: 'book', note: coach.book(), line: match.entry.lines[0] };
         } else if (match.kind === 'deviation') {
+          // Off your line: half a heart if the move is still sound, more if it's also a real mistake.
           const exp = match.expected[0]!;
           const others = match.expected.slice(1).map((e) => e.san);
+          const j = await judge(id, fenBefore, fenAfter, m);
+          if (!j) return;
           verdict = {
             ok: false,
             correct: exp.san,
             reason: 'book',
             title: coach.offLine(m.san, exp.san),
-            detail: coach.offLineDetail(exp.lines[0] ?? 'your line', others),
+            detail: j.ok ? `${coach.offLineDetail(exp.lines[0] ?? 'your line', others)} ${coach.soundDeviation()}` : j.detail,
+            cost: j.ok ? BOOK_LEAVE_COST : Math.max(BOOK_LEAVE_COST, j.cost),
           };
         } else {
           // Catalog opening past its named line: the master main line is your book.
@@ -469,12 +480,15 @@ export function useRun() {
           if (theory.includes(m.san)) {
             verdict = { ok: true, how: 'book', note: coach.theory(), line: 'master games' };
           } else if (theory.length > 0) {
+            const j = await judge(id, fenBefore, fenAfter, m);
+            if (!j) return;
             verdict = {
               ok: false,
               correct: theory[0]!,
               reason: 'book',
               title: coach.offTheory(m.san, theory[0]!),
-              detail: coach.offTheoryDetail(theory.slice(1)),
+              detail: j.ok ? `${coach.offTheoryDetail(theory.slice(1))} ${coach.soundDeviation()}` : j.detail,
+              cost: j.ok ? BOOK_LEAVE_COST : Math.max(BOOK_LEAVE_COST, j.cost),
             };
           } else {
             const j = await judge(id, fenBefore, fenAfter, m);
@@ -494,6 +508,7 @@ export function useRun() {
           const comboUp = multiplier(streak) > multiplier(streak - 1);
           play(comboUp ? 'combo' : 'good');
           const how = verdict.how;
+          const better = verdict.better;
           const next = {
             streak,
             bestStreak: Math.max(s.bestStreak, streak),
@@ -501,17 +516,23 @@ export function useRun() {
             correct: s.correct + 1,
             myMoves: movesDone,
             pulse: s.pulse + 1,
-            plies: s.plies.map((p, i) => (i === s.plies.length - 1 ? { ...p, verdict: how } : p)),
+            plies: s.plies.map((p, i) => (i === s.plies.length - 1 ? { ...p, verdict: better ? ('inacc' as const) : how, better } : p)),
+            hint: null as RunState['hint'],
           };
+          if (better) {
+            const hm = sanToMove(fenBefore, better);
+            next.hint = hm ? { from: hm.from, to: hm.to } : null;
+          }
           patch(next);
-          say('good', verdict.note ?? coach.engineSolid(), comboUp ? coach.comboUp(multiplier(streak)) : how === 'book' ? (verdict.line === 'master games' ? 'Theory from master games.' : `From your ${verdict.line ?? 'repertoire'} line.`) : 'Stockfish checked it.', pts);
+          if (better) say('info', verdict.note ?? coach.engineSolid(), coach.inaccuracyDetail(), pts);
+          else say('good', verdict.note ?? coach.engineSolid(), comboUp ? coach.comboUp(multiplier(streak)) : how === 'book' ? (verdict.line === 'master games' ? 'Theory from master games.' : `From your ${verdict.line ?? 'repertoire'} line.`) : 'Stockfish checked it.', pts);
           afterMyMove(id, movesDone, s.lives);
           return;
         }
 
         // ---- Mistake ----
         const s = stateRef.current;
-        const lives = s.lives - 1;
+        const lives = Math.max(0, Math.round((s.lives - verdict.cost) * 2) / 2);
         const movesDone = s.myMoves + 1;
         leaks.current = recordFail(leaks.current, { fen: fenBefore, path, openingId: c.rep.id, side: c.side, myMove: m.san, correctMove: verdict.correct, reason: verdict.reason });
         saveLeaks(leaks.current);

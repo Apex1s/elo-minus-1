@@ -34,7 +34,7 @@ skill setting. 3800 is simply full strength.
 
 | Rule | Detail |
 | --- | --- |
-| Hearts | 3. You lose one if you **leave your repertoire** (your book, or master theory for catalog openings, says another move) or play a move Stockfish rates **at least 1 pawn worse** than the best one (once you are out of book). |
+| Hearts | 3, and they come in halves. Moves are graded like a human annotator would (the Lichess winning-chances scale), so dropping a pawn in an equal game matters more than dropping one when you're already +6. **Inaccuracy:** a tip, no heart lost. **Mistake:** half a heart. **Blunder:** a full heart. **Leaving your book** (or master theory) with a sound move: half a heart; with a bad move, whatever that move deserves. |
 | After a mistake | Your move **stays on the board**. The better move shows as an arrow, in the coach's note and on the scoresheet, then the game carries on from where you actually are. |
 | End | After your 12th move, or when your hearts run out. |
 | Play it out | From the report card you can keep playing the same game, unscored, until mate or a draw. |

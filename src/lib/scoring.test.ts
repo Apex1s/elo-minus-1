@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centipawnLoss, finalScore, isBlunder, movePoints, multiplier, streakBonus } from './scoring';
+import { BOOK_LEAVE_COST, centipawnLoss, finalScore, gradeMove, HEART_COST, movePoints, multiplier, streakBonus, winChance } from './scoring';
 
 describe('combo multiplier', () => {
   it('starts at x1 and steps up every 3 correct moves', () => {
@@ -41,14 +41,40 @@ describe('final score', () => {
   });
 });
 
-describe('engine verdict', () => {
+describe('human-style move grading', () => {
   it('computes centipawn loss from the mover POV', () => {
     expect(centipawnLoss(50, -60)).toBe(110);
     expect(centipawnLoss(50, 80)).toBe(0);
   });
 
-  it('flags a blunder at >= 1 pawn', () => {
-    expect(isBlunder(30, -70)).toBe(true);
-    expect(isBlunder(30, -69)).toBe(false);
+  it('maps evaluations to winning chances', () => {
+    expect(winChance(0)).toBe(0);
+    expect(winChance(1000)).toBeGreaterThan(0.95);
+    expect(winChance(-1000)).toBeLessThan(-0.95);
+  });
+
+  it('calls a dropped pawn in an equal position an inaccuracy, not a disaster', () => {
+    expect(gradeMove(-20, -120)).toBe('inaccuracy');
+  });
+
+  it('does not punish a pawn when you are already winning big', () => {
+    expect(gradeMove(600, 500)).toBe('good');
+  });
+
+  it('forgives a 1.2 pawn slip in a position that was already bad (the Bd2 case)', () => {
+    expect(gradeMove(-150, -270)).toBe('inaccuracy');
+  });
+
+  it('grades bigger losses as mistakes and blunders', () => {
+    expect(gradeMove(0, -150)).toBe('mistake');
+    expect(gradeMove(0, -300)).toBe('blunder');
+    expect(gradeMove(50, -30000)).toBe('blunder');
+  });
+
+  it('costs nothing for inaccuracies, half a heart for mistakes, a full heart for blunders', () => {
+    expect(HEART_COST.inaccuracy).toBe(0);
+    expect(HEART_COST.mistake).toBe(0.5);
+    expect(HEART_COST.blunder).toBe(1);
+    expect(BOOK_LEAVE_COST).toBe(0.5);
   });
 });

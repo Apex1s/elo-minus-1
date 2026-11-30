@@ -20,9 +20,15 @@ export const coach = {
   offTheoryDetail: (others: string[]) =>
     `That's the main line in master games${others.length ? ` (also seen: ${others.join(', ')})` : ''}. Play on from where you are.`,
   theory: () => pick(['Main line. Grandmasters agree.', 'That is what the masters play.', 'Straight out of master games.']),
-  blunder: (best: string) => pick([`Careful. ${best} was the move.`, `Ouch. Look at ${best} instead.`, `Hmm. ${best} was much better.`]),
-  blunderDetail: (yours: string, pawns: string) => `${yours} costs about ${pawns} pawns. Play on and try to hold it together.`,
-  mateDetail: (yours: string) => `${yours} allows a mating attack. See if you can find a defence.`,
+  inaccuracy: (best: string) =>
+    pick([`Okay, but ${best} was a bit better.`, `Not bad. ${best} was slightly stronger.`, `Playable. ${best} was the cleaner move.`]),
+  inaccuracyDetail: () => pick(['No heart lost, just something to remember.', 'Small thing. Keep your hearts.', 'Not a real mistake, keep going.']),
+  mistake: (best: string) => pick([`Hmm. ${best} was better.`, `Look at ${best} instead.`, `Slip. ${best} was the move.`]),
+  mistakeDetail: (yours: string, pawns: string) => `${yours} gives away about ${pawns} pawns. Half a heart. Play on.`,
+  blunder: (best: string) => pick([`Careful. ${best} was the move.`, `Ouch. ${best} was much better.`, `That one hurts. ${best} was needed.`]),
+  blunderDetail: (yours: string, pawns: string) => `${yours} gives away about ${pawns} pawns. That's a full heart. Try to hold it together.`,
+  mateDetail: (yours: string) => `${yours} allows a mating attack. A full heart. See if you can find a defence.`,
+  soundDeviation: () => 'It is a decent move though, so only half a heart.',
 
   freeGood: () => pick(['Good move.', 'Nice, keep pressing.', 'That works.']),
 

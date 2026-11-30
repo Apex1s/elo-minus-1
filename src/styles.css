@@ -753,14 +753,20 @@ h4 {
   height: 26px;
   transition: transform 0.25s;
 }
-.heart.full {
-  fill: var(--pencil);
-}
-.heart.lost {
+.heart-outline {
   fill: none;
   stroke: #6b5848;
   stroke-width: 1.6;
   stroke-dasharray: 3 2;
+}
+.heart-fill {
+  fill: var(--pencil);
+}
+.heart.full .heart-outline {
+  stroke: none;
+}
+.heart.half,
+.heart.lost {
   animation: heart-break 0.5s ease;
 }
 .score {
@@ -1067,6 +1073,13 @@ h4 {
 .v-pending .ply-san {
   opacity: 0.5;
 }
+.v-inacc .ply-san {
+  color: #9a6a12;
+}
+.v-inacc .ply-better {
+  color: #9a6a12;
+  opacity: 0.8;
+}
 .v-miss .ply-san {
   color: var(--pencil);
   text-decoration: line-through;
@@ -1089,9 +1102,9 @@ h4 {
 
 /* ---------- End-of-run report card ---------- */
 .report {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: 50;
   display: grid;
   place-items: center;
   padding: 14px;

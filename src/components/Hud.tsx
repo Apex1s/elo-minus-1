@@ -1,14 +1,26 @@
 import { MAX_MOVES, multiplier, START_LIVES } from '../lib/scoring';
 import type { Side } from '../lib/types';
 
+const HEART =
+  'M12 20.5s-7.2-4.4-9.2-8.8C1.4 8.5 3.3 4.8 6.9 4.8c2 0 3.5 1.1 5.1 3 1.6-1.9 3.1-3 5.1-3 3.6 0 5.5 3.7 4.1 6.9-2 4.4-9.2 8.8-9.2 8.8z';
+
 export function Hearts({ lives }: { lives: number }) {
   return (
     <div className="hearts" aria-label={`${lives} of ${START_LIVES} hearts left`}>
-      {Array.from({ length: START_LIVES }, (_, i) => (
-        <svg key={i} viewBox="0 0 24 24" className={`heart ${i < lives ? 'full' : 'lost'}`} aria-hidden>
-          <path d="M12 20.5s-7.2-4.4-9.2-8.8C1.4 8.5 3.3 4.8 6.9 4.8c2 0 3.5 1.1 5.1 3 1.6-1.9 3.1-3 5.1-3 3.6 0 5.5 3.7 4.1 6.9-2 4.4-9.2 8.8-9.2 8.8z" />
-        </svg>
-      ))}
+      {Array.from({ length: START_LIVES }, (_, i) => {
+        const state = lives >= i + 1 ? 'full' : lives >= i + 0.5 ? 'half' : 'lost';
+        return (
+          <svg key={i} viewBox="0 0 24 24" className={`heart ${state}`} aria-hidden>
+            <defs>
+              <clipPath id={`half-${i}`}>
+                <rect x="0" y="0" width="12" height="24" />
+              </clipPath>
+            </defs>
+            <path className="heart-outline" d={HEART} />
+            {state !== 'lost' && <path className="heart-fill" d={HEART} clipPath={state === 'half' ? `url(#half-${i})` : undefined} />}
+          </svg>
+        );
+      })}
     </div>
   );
 }
