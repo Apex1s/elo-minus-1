@@ -18,12 +18,14 @@ export function Stats({ reps }: { reps: Repertoire[] }) {
 
   const totals = useMemo(() => {
     const moves = runs.reduce((s, r) => s + r.depth, 0);
-    const correct = runs.reduce((s, r) => s + r.correct, 0);
+    // Newer runs store real move accuracy; older ones fall back to the share of good moves.
+    const accRuns = runs.filter((r) => r.depth > 0);
+    const accAvg = accRuns.length ? accRuns.reduce((s, r) => s + (r.accuracy ?? (r.correct / r.depth) * 100), 0) / accRuns.length : 0;
     return {
       count: runs.length,
       best: Math.max(0, ...runs.map((r) => r.score)),
       avgDepth: runs.length ? moves / runs.length : 0,
-      acc: moves ? Math.round((correct / moves) * 100) : 0,
+      acc: moves ? Math.round(accAvg) : 0,
       perfect: runs.filter((r) => r.depth >= 12 && r.mistakes === 0).length,
     };
   }, [runs]);
@@ -34,7 +36,7 @@ export function Stats({ reps }: { reps: Repertoire[] }) {
       const k = `${r.openingId}|${r.side}`;
       const e = m.get(k) ?? { name: `${nameOf(r.openingId)} (${r.side[0]!.toUpperCase()})`, moves: 0, correct: 0, runs: 0, best: 0 };
       e.moves += r.depth;
-      e.correct += r.correct;
+      e.correct += r.accuracy !== undefined ? (r.accuracy / 100) * r.depth : r.correct;
       e.runs++;
       e.best = Math.max(e.best, r.score);
       m.set(k, e);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOOK_LEAVE_COST, centipawnLoss, finalScore, gradeMove, HEART_COST, movePoints, multiplier, streakBonus, winChance } from './scoring';
+import { centipawnLoss, finalScore, gradeMove, moveAccuracy, movePoints, multiplier, streakBonus, winChance, winPct } from './scoring';
 
 describe('combo multiplier', () => {
   it('starts at x1 and steps up every 3 correct moves', () => {
@@ -71,10 +71,19 @@ describe('human-style move grading', () => {
     expect(gradeMove(50, -30000)).toBe('blunder');
   });
 
-  it('costs nothing for inaccuracies, half a heart for mistakes, a full heart for blunders', () => {
-    expect(HEART_COST.inaccuracy).toBe(0);
-    expect(HEART_COST.mistake).toBe(0.5);
-    expect(HEART_COST.blunder).toBe(1);
-    expect(BOOK_LEAVE_COST).toBe(0.5);
+  it('turns evaluations into winning percentages', () => {
+    expect(winPct(0)).toBe(50);
+    expect(winPct(300)).toBeGreaterThan(70);
+    expect(winPct(-300)).toBeLessThan(30);
+    expect(winPct(100) + winPct(-100)).toBeCloseTo(100);
+  });
+
+  it('scores move accuracy from the drop in winning chances', () => {
+    expect(moveAccuracy(55, 55)).toBeCloseTo(100, 0);
+    expect(moveAccuracy(55, 60)).toBeCloseTo(100, 0);
+    expect(moveAccuracy(60, 50)).toBeGreaterThan(60);
+    expect(moveAccuracy(60, 50)).toBeLessThan(70);
+    expect(moveAccuracy(70, 20)).toBeLessThan(15);
+    expect(moveAccuracy(90, 0)).toBe(0);
   });
 });

@@ -52,4 +52,8 @@ export interface RunRecord {
   correct: number;
   mistakes: number;
   bestStreak: number;
+  /** Average move accuracy (0 to 100). Older records may not have it. */
+  accuracy?: number;
+  /** Your winning chances when the run ended. */
+  finalWin?: number;
 }

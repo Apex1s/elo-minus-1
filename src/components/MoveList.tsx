@@ -41,6 +41,12 @@ function Ply({ p }: { p: PlyEntry | undefined }) {
     <span className={`ply v-${p.verdict}`} title={p.better ? `Better was ${p.better}` : undefined}>
       <span className="ply-san">{p.san}</span>
       {p.better && <span className="ply-better">{p.better}</span>}
+      {p.delta !== undefined && Math.abs(p.delta) >= 1 && (
+        <span className={`ply-delta ${p.delta > 0 ? 'up' : 'down'}`} title="Change in this player's winning chances">
+          {p.delta > 0 ? '+' : ''}
+          {Math.round(p.delta)}%
+        </span>
+      )}
     </span>
   );
 }

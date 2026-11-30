@@ -2,9 +2,10 @@
 
 **Play it: https://apex1s.github.io/elo-minus-1/**
 
-A chess opening trainer that plays like a roguelike. Pick a side, an opening and an opponent, then try to
-get through the first 12 moves with 3 hearts. The opponent never follows a script. It answers the way
-real players do, and it keeps steering you back into the positions you got wrong last time.
+A chess opening trainer. Pick a side, an opening and an opponent, then play the first 12 moves. Every
+move, yours and your opponent's, shows how it changed the **winning chances** for both sides, and on
+each of your turns a hint arrow shows the right move. The opponent never follows a script. It answers
+the way real players do, and it keeps steering you back into the positions you got wrong last time.
 
 Everything runs in your browser. No account, no server, your games stay on your device.
 
@@ -34,11 +35,12 @@ skill setting. 3800 is simply full strength.
 
 | Rule | Detail |
 | --- | --- |
-| Hearts | 3, and they come in halves. Moves are graded like a human annotator would (the Lichess winning-chances scale), so dropping a pawn in an equal game matters more than dropping one when you're already +6. **Inaccuracy:** a tip, no heart lost. **Mistake:** half a heart. **Blunder:** a full heart. **Leaving your book** (or master theory) with a sound move: half a heart; with a bad move, whatever that move deserves. |
-| After a mistake | Your move **stays on the board**. The better move shows as an arrow, in the coach's note and on the scoresheet, then the game carries on from where you actually are. |
-| End | After your 12th move, or when your hearts run out. |
+| Winning chances | Shown for both players after every move, on the nameplates, the scoresheet (+/- per move) and a running chart. They come from Stockfish's evaluation on the Lichess winning-chances curve, so a pawn matters more in an equal game than when someone is already winning. |
+| Hints | On each of your turns a brass arrow shows the move to play: your book move first, then the master main line, then Stockfish's choice. You can hide hints to play from memory. |
+| After your move | The coach says whether it was book, solid, an inaccuracy, a mistake or a blunder, and how much it moved your chances. For weaker moves a green arrow shows what to play instead. Your move stays on the board and the game goes on from there. |
+| End | After your 12th move (or if the game ends on the board first). |
 | Play it out | From the report card you can keep playing the same game, unscored, until mate or a draw. |
-| Score | `10 × streak bonus` per good move (bonus goes up by 0.5 every 3 good moves in a row, max ×4), plus `5 × moves reached`, plus `best streak²`. |
+| Score | Each move earns up to 10 points times your streak bonus, scaled by its accuracy (Lichess accuracy formula). Plus `5 × moves played` and `best streak²`. The report card also shows your average accuracy and your chances after move 12. |
 | Leaks | Every slip is saved. Opponents lean toward the branches where you slip most. Get one right and it calms down (spaced repetition). |
 
 You can train any opening from either side. Picking **Black + Italian** means you answer with the

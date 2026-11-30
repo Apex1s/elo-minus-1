@@ -1,5 +1,4 @@
 export const MAX_MOVES = 12;
-export const START_LIVES = 3;
 export const POINTS_PER_MOVE = 10;
 export const DEPTH_BONUS = 5;
 
@@ -43,10 +42,19 @@ export function gradeMove(bestCp: number, playedCp: number): Grade {
   return 'good';
 }
 
-/** Hearts lost: inaccuracies are free, a mistake costs half a heart, a blunder a full one. */
-export const HEART_COST: Record<Grade, number> = { good: 0, inaccuracy: 0, mistake: 0.5, blunder: 1 };
-/** Leaving your book with a sound move costs half a heart. */
-export const BOOK_LEAVE_COST = 0.5;
+/** Winning chances as a percentage (0 to 100) for the side whose evaluation this is. */
+export function winPct(cp: number): number {
+  return 50 + 50 * winChance(cp);
+}
+
+/**
+ * Accuracy of one move (0 to 100) from your winning percentage before and after it,
+ * using the formula Lichess uses for its accuracy score.
+ */
+export function moveAccuracy(winBefore: number, winAfter: number): number {
+  const drop = Math.max(0, winBefore - winAfter);
+  return Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669));
+}
 
 /** Centipawn loss vs the best move (both scores from the mover's point of view). */
 export function centipawnLoss(bestCp: number, playedCp: number): number {

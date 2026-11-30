@@ -37,7 +37,7 @@ export function Setup({ reps, settings, onChange, onStart, onPickOpening, onRemo
         </h1>
         <p className="hero-sub">
           Pick an opening you actually play. Your opponent answers the way real players do, and it remembers where you
-          slipped last time. Three hearts. Don't spend them all on move four.
+          slipped last time. Every move shows how it moved the winning chances, for you and for them.
         </p>
         {lastRun && (
           <p className="hero-last">
