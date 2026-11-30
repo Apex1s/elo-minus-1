@@ -3,10 +3,10 @@ import type { Side } from '../lib/types';
 
 export function Hearts({ lives }: { lives: number }) {
   return (
-    <div className="hearts" aria-label={`${lives} lives left`}>
+    <div className="hearts" aria-label={`${lives} of ${START_LIVES} hearts left`}>
       {Array.from({ length: START_LIVES }, (_, i) => (
         <svg key={i} viewBox="0 0 24 24" className={`heart ${i < lives ? 'full' : 'lost'}`} aria-hidden>
-          <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.6 1.2 5.2 3.1 1.6-1.9 3.1-3.1 5.2-3.1 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z" />
+          <path d="M12 20.5s-7.2-4.4-9.2-8.8C1.4 8.5 3.3 4.8 6.9 4.8c2 0 3.5 1.1 5.1 3 1.6-1.9 3.1-3 5.1-3 3.6 0 5.5 3.7 4.1 6.9-2 4.4-9.2 8.8-9.2 8.8z" />
         </svg>
       ))}
     </div>
@@ -16,25 +16,25 @@ export function Hearts({ lives }: { lives: number }) {
 export function Combo({ streak, pulse }: { streak: number; pulse: number }) {
   const m = multiplier(streak);
   return (
-    <div className={`combo ${m > 1 ? 'hot' : ''}`} key={pulse}>
-      <span className="combo-x">x{m}</span>
-      <span className="combo-label">{streak} streak</span>
+    <div className={`combo ${m > 1 ? 'hot' : ''}`} key={pulse} title={`${streak} correct in a row`}>
+      <b>x{m}</b>
+      <span>{streak > 0 ? `${streak} in a row` : 'no streak'}</span>
     </div>
   );
 }
 
-export function Depth({ moves }: { moves: number }) {
+/** Twelve pawns: one per move you have to survive. */
+export function Depth({ moves, side }: { moves: number; side: Side }) {
   return (
     <div className="depth" aria-label={`Move ${moves} of ${MAX_MOVES}`}>
-      <div className="depth-label">
-        <span>Depth</span>
-        <b>
-          {moves}/{MAX_MOVES}
-        </b>
-      </div>
-      <div className="depth-track">
+      <span className="depth-label">
+        Move <b>{Math.min(moves + 1, MAX_MOVES)}</b> of {MAX_MOVES}
+      </span>
+      <div className="depth-pawns">
         {Array.from({ length: MAX_MOVES }, (_, i) => (
-          <i key={i} className={i < moves ? 'on' : ''} />
+          <i key={i} className={i < moves ? 'done' : i === moves ? 'now' : ''}>
+            {side === 'white' ? '♙' : '♟'}
+          </i>
         ))}
       </div>
     </div>
@@ -44,11 +44,11 @@ export function Depth({ moves }: { moves: number }) {
 export function EvalBar({ cp, mate, orientation }: { cp: number | null; mate: number | null; orientation: Side }) {
   const v = cp ?? 0;
   const whitePct = mate !== null ? (mate > 0 ? 100 : 0) : 50 + 50 * (2 / (1 + Math.exp(-0.0045 * v)) - 1);
-  const label = cp === null ? '…' : mate !== null ? `M${Math.abs(mate)}` : `${v > 0 ? '+' : ''}${(v / 100).toFixed(1)}`;
+  const label = cp === null ? '' : mate !== null ? `M${Math.abs(mate)}` : `${v > 0 ? '+' : ''}${(v / 100).toFixed(1)}`;
   return (
-    <div className={`evalbar ${orientation === 'black' ? 'flip' : ''}`} title="Stockfish evaluation (White's view)">
+    <div className={`evalbar ${orientation === 'black' ? 'flip' : ''}`} title="Stockfish's opinion, from White's side">
       <div className="evalbar-white" style={{ height: `${whitePct}%` }} />
-      <span className={`evalbar-label ${v >= 0 ? 'w' : 'b'}`}>{label}</span>
+      {label && <span className={`evalbar-label ${v >= 0 ? 'w' : 'b'}`}>{label}</span>}
     </div>
   );
 }

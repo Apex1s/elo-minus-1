@@ -29,22 +29,22 @@ export function Leaks({ reps }: { reps: Repertoire[] }) {
     <div className="page">
       <div className="page-head">
         <div>
-          <h2>Leak map</h2>
+          <h2>Your leaks</h2>
           <p className="muted">
-            Every position you've missed. Opponents steer toward the hottest ones; get them right and they cool down.
+            Every position where you slipped. Your opponent will steer you back into the ones you keep missing. Get one right and it calms down.
           </p>
         </div>
         {leaks.length > 0 && (
           <button
             className="btn ghost"
             onClick={() => {
-              if (window.confirm('Clear all leaks? Your opponent will stop targeting them.')) {
+              if (window.confirm('Wipe all your leaks? Your opponent will stop aiming for them.')) {
                 setLeaks([]);
                 saveLeaks([]);
               }
             }}
           >
-            Clear all
+            Wipe the slate
           </button>
         )}
       </div>
@@ -64,8 +64,8 @@ export function Leaks({ reps }: { reps: Repertoire[] }) {
 
       {shown.length === 0 ? (
         <div className="empty">
-          <div className="empty-icon">✓</div>
-          <p>No leaks yet. Finish a run and your mistakes land here.</p>
+          <div className="empty-icon">♘</div>
+          <p>Nothing here yet. Play a game, and any slip you make gets written down here.</p>
         </div>
       ) : (
         <div className="leak-grid">
@@ -82,24 +82,24 @@ export function Leaks({ reps }: { reps: Repertoire[] }) {
                     orientation={l.side}
                     showNotation={false}
                     arrows={[
-                      ...(mine ? [{ from: mine.from, to: mine.to, color: 'rgba(255,84,112,0.85)' }] : []),
-                      ...(right ? [{ from: right.from, to: right.to, color: 'rgba(200,245,60,0.9)' }] : []),
+                      ...(mine ? [{ from: mine.from, to: mine.to, color: 'rgba(178,58,40,0.85)' }] : []),
+                      ...(right ? [{ from: right.from, to: right.to, color: 'rgba(84,120,52,0.92)' }] : []),
                     ]}
                   />
                 </div>
                 <div className="leak-info">
                   <div className="leak-title">
                     <b>{nameOf(l.openingId)}</b>
-                    <span className="muted small">as {l.side}</span>
+                    <span className="muted small">playing {l.side}</span>
                   </div>
-                  <p className="leak-path">{toPgn(l.path) || 'Starting position'}</p>
+                  <p className="leak-path">{toPgn(l.path) || 'The very first move'}</p>
                   <p>
-                    You: <s className="bad">{l.myMove}</s> · Right: <b className="good">{l.correctMove}</b>
+                    You played <s className="bad">{l.myMove}</s>, the move is <b className="good">{l.correctMove}</b>
                   </p>
                   <div className="leak-meta">
-                    <span className={`tag ${l.reason === 'book' ? 'tag-book' : 'tag-off'}`}>{l.reason === 'book' ? 'left book' : 'engine'}</span>
+                    <span className={`tag ${l.reason === 'book' ? 'tag-book' : 'tag-off'}`}>{l.reason === 'book' ? 'left your line' : 'tactical slip'}</span>
                     <span className="muted small">
-                      missed {l.fails}× · {l.weight > 0 ? `heat ${l.weight.toFixed(1)}` : 'cooled'}
+                      missed {l.fails === 1 ? 'once' : `${l.fails} times`}, {l.weight >= 1 ? 'still a problem' : l.weight > 0 ? 'getting better' : 'fixed'}
                     </span>
                     <button className="linkish" onClick={() => forget(l)}>
                       forget

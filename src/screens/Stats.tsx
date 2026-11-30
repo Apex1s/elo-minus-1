@@ -5,10 +5,10 @@ import { loadLeaks } from '../lib/leaks';
 import { toPgn } from '../lib/pgn';
 import type { Repertoire, RunRecord } from '../lib/types';
 
-const AXIS = { stroke: '#8a93a8', fontSize: 11 };
+const AXIS = { stroke: '#a8977f', fontSize: 12, fontFamily: 'Karla Variable, sans-serif' };
 const TOOLTIP = {
-  contentStyle: { background: '#181c26', border: '1px solid #2a3042', borderRadius: 8, color: '#e8ebf2', fontSize: 12 },
-  cursor: { fill: 'rgba(139,123,255,0.08)' },
+  contentStyle: { background: '#f4ecdc', border: '1px solid #d8c9ad', borderRadius: 4, color: '#2b2118', fontSize: 13 },
+  cursor: { fill: 'rgba(214,168,64,0.08)' },
 };
 
 export function Stats({ reps }: { reps: Repertoire[] }) {
@@ -67,63 +67,63 @@ export function Stats({ reps }: { reps: Repertoire[] }) {
     <div className="page">
       <div className="page-head">
         <div>
-          <h2>Stats</h2>
-          <p className="muted">Everything is stored locally in this browser.</p>
+          <h2>Your record</h2>
+          <p className="muted">Every game you play, kept in this browser.</p>
         </div>
         {runs.length > 0 && (
           <button
             className="btn ghost"
             onClick={() => {
-              if (window.confirm('Delete your run history?')) {
+              if (window.confirm('Throw away your whole game history?')) {
                 clearRuns();
                 setRuns([]);
               }
             }}
           >
-            Reset history
+            Start fresh
           </button>
         )}
       </div>
 
       <div className="tiles">
-        <Tile label="Runs" value={totals.count} />
+        <Tile label="Games played" value={totals.count} />
         <Tile label="Best score" value={totals.best} accent />
         <Tile label="Accuracy" value={`${totals.acc}%`} />
-        <Tile label="Avg depth" value={totals.avgDepth.toFixed(1)} />
-        <Tile label="Perfect runs" value={totals.perfect} />
+        <Tile label="Average moves reached" value={totals.avgDepth.toFixed(1)} />
+        <Tile label="Perfect games" value={totals.perfect} />
       </div>
 
       {runs.length === 0 ? (
         <div className="empty">
           <div className="empty-icon">♟</div>
-          <p>Play a run to start filling these charts.</p>
+          <p>No games yet. Play one and this page starts filling up.</p>
         </div>
       ) : (
         <div className="charts">
           <section className="chart-card">
-            <h3>Score, last {history.length} runs</h3>
+            <h3>Your last {history.length} scores</h3>
             <ResponsiveContainer width="100%" height={200}>
               <LineChart data={history} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
-                <CartesianGrid stroke="#232838" vertical={false} />
+                <CartesianGrid stroke="#3a2f25" strokeDasharray="2 4" vertical={false} />
                 <XAxis dataKey="n" tick={AXIS} tickLine={false} axisLine={false} />
                 <YAxis tick={AXIS} tickLine={false} axisLine={false} />
                 <Tooltip {...TOOLTIP} />
-                <Line type="monotone" dataKey="score" stroke="#c8f53c" strokeWidth={2.5} dot={{ r: 3, fill: '#c8f53c' }} />
+                <Line type="monotone" dataKey="score" stroke="#d6a840" strokeWidth={2.5} dot={{ r: 3.5, fill: '#d6a840' }} />
               </LineChart>
             </ResponsiveContainer>
           </section>
 
           <section className="chart-card">
-            <h3>Accuracy per opening</h3>
+            <h3>How accurate you are, by opening</h3>
             <ResponsiveContainer width="100%" height={Math.max(160, perOpening.length * 44)}>
               <BarChart data={perOpening} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 8 }}>
-                <CartesianGrid stroke="#232838" horizontal={false} />
+                <CartesianGrid stroke="#3a2f25" strokeDasharray="2 4" horizontal={false} />
                 <XAxis type="number" domain={[0, 100]} unit="%" tick={AXIS} tickLine={false} axisLine={false} />
                 <YAxis type="category" dataKey="name" width={150} tick={AXIS} tickLine={false} axisLine={false} />
                 <Tooltip {...TOOLTIP} formatter={(v) => [`${String(v)}%`, 'accuracy']} />
                 <Bar dataKey="accuracy" radius={[0, 6, 6, 0]} barSize={18}>
                   {perOpening.map((e, i) => (
-                    <Cell key={i} fill={e.accuracy >= 80 ? '#c8f53c' : e.accuracy >= 60 ? '#ffb547' : '#ff5470'} />
+                    <Cell key={i} fill={e.accuracy >= 80 ? '#7d9a4f' : e.accuracy >= 60 ? '#d6a840' : '#c25a3f'} />
                   ))}
                 </Bar>
               </BarChart>
@@ -131,19 +131,19 @@ export function Stats({ reps }: { reps: Repertoire[] }) {
           </section>
 
           <section className="chart-card wide">
-            <h3>Biggest leaks</h3>
+            <h3>Positions you miss most</h3>
             {leakBars.length === 0 ? (
-              <p className="muted">No leaks recorded.</p>
+              <p className="muted">No slips recorded. Nice.</p>
             ) : (
               <ResponsiveContainer width="100%" height={Math.max(160, leakBars.length * 34)}>
                 <BarChart data={leakBars} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 8 }}>
-                  <CartesianGrid stroke="#232838" horizontal={false} />
+                  <CartesianGrid stroke="#3a2f25" strokeDasharray="2 4" horizontal={false} />
                   <XAxis type="number" allowDecimals={false} tick={AXIS} tickLine={false} axisLine={false} />
                   <YAxis type="category" dataKey="label" width={190} tick={AXIS} tickLine={false} axisLine={false} />
                   <Tooltip {...TOOLTIP} labelFormatter={(l, p) => `${String(p?.[0]?.payload?.opening ?? '')}: ${String(l)}`} />
                   <Bar dataKey="fails" name="misses" radius={[0, 6, 6, 0]} barSize={16}>
                     {leakBars.map((e, i) => (
-                      <Cell key={i} fill={e.heat > 1.5 ? '#ff5470' : e.heat > 0.4 ? '#ffb547' : '#8b7bff'} />
+                      <Cell key={i} fill={e.heat > 1.5 ? '#c25a3f' : e.heat > 0.4 ? '#d6a840' : '#8c7b66'} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -152,15 +152,15 @@ export function Stats({ reps }: { reps: Repertoire[] }) {
           </section>
 
           <section className="chart-card wide">
-            <h3>Recent runs</h3>
+            <h3>Recent games</h3>
             <table className="runs">
               <thead>
                 <tr>
-                  <th>When</th>
+                  <th>Date</th>
                   <th>Opening</th>
                   <th>Side</th>
-                  <th>Depth</th>
-                  <th>Misses</th>
+                  <th>Reached</th>
+                  <th>Slips</th>
                   <th>Score</th>
                 </tr>
               </thead>

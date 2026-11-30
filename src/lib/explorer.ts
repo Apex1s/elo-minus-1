@@ -12,9 +12,9 @@ export interface RatingBracket {
 }
 
 export const RATING_BRACKETS: RatingBracket[] = [
-  { id: 'club', label: '1000–1400', ratings: [1000, 1200] },
-  { id: 'inter', label: '1400–1800', ratings: [1400, 1600] },
-  { id: 'strong', label: '1800–2200', ratings: [1800, 2000] },
+  { id: 'club', label: '1000 to 1400', ratings: [1000, 1200] },
+  { id: 'inter', label: '1400 to 1800', ratings: [1400, 1600] },
+  { id: 'strong', label: '1800 to 2200', ratings: [1800, 2000] },
   { id: 'expert', label: '2200+', ratings: [2200, 2500] },
 ];
 
@@ -154,7 +154,7 @@ export function parseExplorer(data: ExplorerResponse): Omit<Cached, 't'> {
   const m = (data.moves ?? []).map((x) => ({ san: x.san, count: x.white + x.draws + x.black }));
   const g = (data.white ?? 0) + (data.draws ?? 0) + (data.black ?? 0);
   const tg = data.topGames?.[0];
-  const top = tg ? `${surname(tg.white?.name)} – ${surname(tg.black?.name)}${tg.year ? `, ${tg.year}` : ''}` : undefined;
+  const top = tg ? `${surname(tg.white?.name)} vs ${surname(tg.black?.name)}${tg.year ? `, ${tg.year}` : ''}` : undefined;
   return { m, g, top };
 }
 

@@ -35,7 +35,7 @@ with the Black moves of the Italian lines.
 
 **Grandmasters (default):** replies come from the Lichess *masters* database: over-the-board games
 between 2200+ FIDE players. It needs no token. The panel shows how many master games reached the
-position and a notable one (e.g. "Carlsen – Anand, 2014").
+position and a notable one (e.g. "Carlsen vs Anand, 2014").
 
 **Club players:** replies come from Lichess blitz/rapid games at the rating bracket you pick. This
 endpoint now requires a personal API token.

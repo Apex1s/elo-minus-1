@@ -60,7 +60,7 @@ describe('masters database', () => {
       { san: 'e5', count: 120 },
     ]);
     expect(p.g).toBe(300);
-    expect(p.top).toBe('Carlsen – Anand, 2014');
+    expect(p.top).toBe('Carlsen vs Anand, 2014');
   });
 
   it('fetches live grandmaster replies without a token', async () => {

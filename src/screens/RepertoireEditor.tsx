@@ -56,20 +56,20 @@ export function RepertoireEditor({ reps, onChange }: Props) {
     <div className="page">
       <div className="page-head">
         <div>
-          <h2>Repertoire</h2>
-          <p className="muted">Your lines are the rules of the run. Paste PGN — variations in parentheses become separate lines.</p>
+          <h2>Your repertoire</h2>
+          <p className="muted">These are the moves you're expected to know. Paste PGN to add more. Variations in brackets turn into their own lines.</p>
         </div>
         <button
           className="btn ghost"
           onClick={() => {
-            if (window.confirm('Reset all repertoires to the starter set? Your edits will be lost.')) {
+            if (window.confirm('Go back to the starter openings? Anything you added will be lost.')) {
               const s = starterRepertoires();
               onChange(s);
               setSelId(s[0]?.id ?? '');
             }
           }}
         >
-          Reset to starter
+          Back to the starter set
         </button>
       </div>
 
@@ -115,7 +115,7 @@ export function RepertoireEditor({ reps, onChange }: Props) {
               </button>
             </div>
             <ul className="lines">
-              {rep.lines.length === 0 && <li className="muted">No lines yet — import some PGN below.</li>}
+              {rep.lines.length === 0 && <li className="muted">No lines yet. Paste some PGN below to get started.</li>}
               {rep.lines.map((l, i) => (
                 <li key={`${l.name}-${i}`}>
                   <div>

@@ -16,9 +16,9 @@ const Stats = lazy(() => import('./screens/Stats').then((m) => ({ default: m.Sta
 type Tab = 'play' | 'leaks' | 'stats' | 'repertoire';
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'play', label: 'Run' },
-  { id: 'leaks', label: 'Leaks' },
-  { id: 'stats', label: 'Stats' },
+  { id: 'play', label: 'Play' },
+  { id: 'leaks', label: 'Your leaks' },
+  { id: 'stats', label: 'Record' },
   { id: 'repertoire', label: 'Repertoire' },
 ];
 
@@ -54,9 +54,11 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <button className="brand" onClick={() => setTab('play')} aria-label="Gambit Run home">
-          <span className="brand-mark">♞</span>
+          <span className="brand-mark" aria-hidden>
+            ♞
+          </span>
           <span className="brand-name">
-            Gambit<em>Run</em>
+            Gambit <em>Run</em>
           </span>
         </button>
         <nav className="tabs">
@@ -73,7 +75,7 @@ export function App() {
           aria-pressed={settings.sound}
           title={settings.sound ? 'Sound on' : 'Sound off'}
         >
-          {settings.sound ? '🔊' : '🔇'}
+          Sound {settings.sound ? 'on' : 'off'}
         </button>
       </header>
 
@@ -94,7 +96,7 @@ export function App() {
           ))}
         {tab === 'leaks' && <Leaks reps={reps} />}
         {tab === 'stats' && (
-          <Suspense fallback={<p className="muted">Loading stats…</p>}>
+          <Suspense fallback={<p className="muted">Loading your record...</p>}>
             <Stats reps={reps} />
           </Suspense>
         )}

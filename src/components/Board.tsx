@@ -20,12 +20,12 @@ interface Props {
   showNotation?: boolean;
 }
 
-const LIGHT: CSSProperties = { backgroundColor: '#cfd5e2' };
-const DARK: CSSProperties = { backgroundColor: '#55607a' };
-const LAST: CSSProperties = { backgroundColor: 'rgba(200, 245, 60, 0.42)' };
-const SELECTED: CSSProperties = { backgroundColor: 'rgba(139, 123, 255, 0.55)' };
-const TARGET: CSSProperties = { background: 'radial-gradient(circle, rgba(11,13,18,.45) 22%, transparent 24%)' };
-const CAPTURE: CSSProperties = { background: 'radial-gradient(circle, transparent 58%, rgba(11,13,18,.45) 60%)' };
+const LIGHT: CSSProperties = { backgroundColor: '#ecd8b6' };
+const DARK: CSSProperties = { backgroundColor: '#b07d55' };
+const LAST: CSSProperties = { backgroundColor: 'rgba(214, 168, 64, 0.55)' };
+const SELECTED: CSSProperties = { backgroundColor: 'rgba(110, 140, 70, 0.7)' };
+const TARGET: CSSProperties = { background: 'radial-gradient(circle, rgba(60,40,20,.38) 20%, transparent 22%)' };
+const CAPTURE: CSSProperties = { background: 'radial-gradient(circle, transparent 58%, rgba(60,40,20,.38) 60%)' };
 
 export function Board({ id, fen, orientation, interactive = false, onMove, lastMove, arrows, showNotation = true }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
@@ -86,7 +86,7 @@ export function Board({ id, fen, orientation, interactive = false, onMove, lastM
         lightSquareStyle: LIGHT,
         darkSquareStyle: DARK,
         squareStyles,
-        boardStyle: { borderRadius: 10, overflow: 'hidden' },
+        boardStyle: { borderRadius: 3, overflow: 'hidden' },
         arrows: (arrows ?? []).map((a) => ({ startSquare: a.from, endSquare: a.to, color: a.color })),
         canDragPiece: ({ piece }) => canAct && piece.pieceType.startsWith(myColor),
         onPieceDrop: ({ sourceSquare, targetSquare }) => {

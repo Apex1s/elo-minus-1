@@ -9,6 +9,7 @@ import { loadLeaks, recordFail, recordSuccess, saveLeaks } from '../lib/leaks';
 import { saveRun } from '../lib/runs';
 import { sanToMove, sideToMove, uciOf, uciToSan } from '../lib/chessUtils';
 import { play } from '../lib/sound';
+import { coach } from '../lib/coach';
 import type { Leak, Repertoire, RunRecord, Side } from '../lib/types';
 
 export type Phase = 'idle' | 'opponent' | 'mine' | 'checking' | 'feedback' | 'over' | 'done';
@@ -26,6 +27,8 @@ export interface Feedback {
   kind: 'good' | 'bad' | 'info';
   title: string;
   detail?: string;
+  /** Points earned, shown as a stamp. */
+  points?: number;
 }
 
 export interface RunMiss {
@@ -139,9 +142,9 @@ export function useRun() {
   }, []);
 
   const say = useCallback(
-    (kind: Feedback['kind'], title: string, detail?: string) => {
+    (kind: Feedback['kind'], title: string, detail?: string, points?: number) => {
       feedbackId.current++;
-      patch({ feedback: { id: feedbackId.current, kind, title, detail } });
+      patch({ feedback: { id: feedbackId.current, kind, title, detail, points } });
     },
     [patch],
   );
@@ -252,7 +255,9 @@ export function useRun() {
       }
       const m = game.current.move(pick);
       const sourceInfo =
-        source !== 'engine' && human.games ? `${human.games.toLocaleString()} games here${human.topGame ? ` · e.g. ${human.topGame}` : ''}` : null;
+        source !== 'engine' && human.games
+          ? `${human.games.toLocaleString('en-US')} ${c.pool === 'masters' ? 'master ' : ''}games reached this${human.topGame ? `, like ${human.topGame}` : ''}`
+          : null;
       play('move');
       const inBook = bookMoves(index.current, game.current.fen()).length > 0;
       patch((s) => ({
@@ -334,7 +339,7 @@ export function useRun() {
   }, []);
 
   type Judged =
-    | { ok: true; how: 'book' | 'engine'; note?: string }
+    | { ok: true; how: 'book' | 'engine'; note?: string; line?: string }
     | { ok: false; correct: string; reason: 'book' | 'engine'; title: string; detail: string };
 
   /** Stockfish verdict for a move: ok, or the better move and how much was lost. Null if the run moved on. */
@@ -344,8 +349,8 @@ export function useRun() {
       if (id !== runId.current) return null;
       const best = before?.best ?? null;
       const bestLine = before?.lines[0];
-      if (!before || !best || !bestLine) return { ok: true, how: 'engine', note: 'engine unavailable' };
-      if (best === uciOf(m)) return { ok: true, how: 'engine', note: 'engine top choice' };
+      if (!before || !best || !bestLine) return { ok: true, how: 'engine', note: coach.engineUnknown() };
+      if (best === uciOf(m)) return { ok: true, how: 'engine', note: coach.engineTop() };
       const after = await getEngine().analyze(fenAfter, 12);
       if (id !== runId.current) return null;
       const afterTop = after?.lines[0];
@@ -353,14 +358,14 @@ export function useRun() {
       const loss = centipawnLoss(bestLine.cp, mine);
       const e = whitePov(after);
       if (e.cp !== null) patch({ evalCp: e.cp, evalMate: e.mate });
-      if (loss < BLUNDER_CP) return { ok: true, how: 'engine', note: loss > 30 ? `-${fmtPawns(loss)} but playable` : 'solid' };
+      if (loss < BLUNDER_CP) return { ok: true, how: 'engine', note: loss > 30 ? coach.enginePlayable(fmtPawns(loss)) : coach.engineSolid() };
       const bestSan = uciToSan(fenBefore, best) ?? best;
       return {
         ok: false,
         correct: bestSan,
         reason: 'engine',
-        title: `Better was ${bestSan}`,
-        detail: loss >= 20000 ? `${m.san} walks into mate. Play on and fight!` : `${m.san} drops ${fmtPawns(loss)} pawns. Play on from here.`,
+        title: coach.blunder(bestSan),
+        detail: loss >= 20000 ? coach.mateDetail(m.san) : coach.blunderDetail(m.san, fmtPawns(loss)),
       };
     },
     [patch],
@@ -378,7 +383,7 @@ export function useRun() {
         hint: hintMove ? { from: hintMove.from, to: hintMove.to } : null,
       }));
       if (j.ok) {
-        say('good', 'Good move', j.note ? `Stockfish: ${j.note}` : undefined);
+        say('good', coach.freeGood(), j.note);
       } else {
         play('bad');
         say('bad', j.title, j.detail);
@@ -420,7 +425,7 @@ export function useRun() {
         let verdict: Judged;
 
         if (match.kind === 'book') {
-          verdict = { ok: true, how: 'book', note: match.entry.lines[0] };
+          verdict = { ok: true, how: 'book', note: coach.book(), line: match.entry.lines[0] };
         } else if (match.kind === 'deviation') {
           const exp = match.expected[0]!;
           const others = match.expected.slice(1).map((e) => e.san);
@@ -428,8 +433,8 @@ export function useRun() {
             ok: false,
             correct: exp.san,
             reason: 'book',
-            title: `Your book move was ${exp.san}`,
-            detail: `${m.san} leaves your repertoire (${exp.lines[0]})${others.length ? ` · also: ${others.join(', ')}` : ''}. Keep playing from here.`,
+            title: coach.offLine(m.san, exp.san),
+            detail: coach.offLineDetail(exp.lines[0] ?? 'your line', others),
           };
         } else {
           const j = await judge(id, fenBefore, fenAfter, m);
@@ -458,7 +463,7 @@ export function useRun() {
             plies: s.plies.map((p, i) => (i === s.plies.length - 1 ? { ...p, verdict: how } : p)),
           };
           patch(next);
-          say('good', `+${pts}${comboUp ? `  ·  x${multiplier(streak)} combo!` : ''}`, how === 'book' ? `Book · ${verdict.note ?? ''}` : `Off-book · ${verdict.note ?? 'engine approves'}`);
+          say('good', verdict.note ?? coach.engineSolid(), comboUp ? coach.comboUp(multiplier(streak)) : how === 'book' ? `From your ${verdict.line ?? 'repertoire'} line.` : 'Stockfish checked it.', pts);
           afterMyMove(id, movesDone, s.lives);
           return;
         }
