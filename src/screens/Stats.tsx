@@ -24,7 +24,7 @@ export function Stats({ reps }: { reps: Repertoire[] }) {
       best: Math.max(0, ...runs.map((r) => r.score)),
       avgDepth: runs.length ? moves / runs.length : 0,
       acc: moves ? Math.round((correct / moves) * 100) : 0,
-      survived: runs.filter((r) => r.depth >= 12 && r.mistakes < 3).length,
+      perfect: runs.filter((r) => r.depth >= 12 && r.mistakes === 0).length,
     };
   }, [runs]);
 
@@ -90,7 +90,7 @@ export function Stats({ reps }: { reps: Repertoire[] }) {
         <Tile label="Best score" value={totals.best} accent />
         <Tile label="Accuracy" value={`${totals.acc}%`} />
         <Tile label="Avg depth" value={totals.avgDepth.toFixed(1)} />
-        <Tile label="Clean 12s" value={totals.survived} />
+        <Tile label="Perfect runs" value={totals.perfect} />
       </div>
 
       {runs.length === 0 ? (
