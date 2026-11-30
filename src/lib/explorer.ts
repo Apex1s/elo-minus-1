@@ -18,11 +18,16 @@ export const RATING_BRACKETS: RatingBracket[] = [
   { id: 'expert', label: '2200+', ratings: [2200, 2500] },
 ];
 
-/** Who the opponent imitates: Lichess players at a rating, or over-the-board master games (2200+ FIDE). */
-export type OpponentPool = 'lichess' | 'masters';
+/**
+ * Who you play: Lichess players at a rating, over-the-board master games (2200+ FIDE),
+ * or Stockfish at a fixed strength (800 up to 3800, which is the engine with no limits).
+ */
+export type OpponentPool = 'lichess' | 'masters' | 'engine';
 
-export function poolLabel(pool: OpponentPool, bracket: RatingBracket): string {
-  return pool === 'masters' ? 'Grandmasters' : bracket.label;
+export function poolLabel(pool: OpponentPool, bracket: RatingBracket, engineElo = 2000): string {
+  if (pool === 'masters') return 'Grandmasters';
+  if (pool === 'engine') return `Stockfish ${engineElo}`;
+  return bracket.label;
 }
 
 export type HumanSource = 'lichess' | 'masters' | 'cache' | 'offline' | 'none';
@@ -161,6 +166,7 @@ export function parseExplorer(data: ExplorerResponse): Omit<Cached, 't'> {
 async function fetchLive(fen: string, pool: OpponentPool, bracket: RatingBracket): Promise<Omit<Cached, 't'> | null> {
   const token = getToken();
   let url: string;
+  if (pool === 'engine') return null;
   if (pool === 'masters') {
     if (Date.now() < mastersPausedUntil) return null;
     url = `https://explorer.lichess.ovh/masters?fen=${encodeURIComponent(fen)}&moves=12&topGames=1`;
@@ -204,7 +210,7 @@ export async function getHumanMoves(fen: string, pool: OpponentPool, bracket: Ra
   const live = await fetchLive(fen, pool, bracket);
   if (live) {
     writeCache(key, { t: Date.now(), ...live });
-    if (live.m.length) return { moves: live.m, source: pool, games: live.g, topGame: live.top };
+    if (live.m.length) return { moves: live.m, source: pool === 'masters' ? 'masters' : 'lichess', games: live.g, topGame: live.top };
     // Database knows this position but nobody played on from it: let the engine take over.
     return { moves: null, source: 'none' };
   }

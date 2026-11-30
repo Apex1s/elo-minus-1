@@ -25,6 +25,7 @@ const SOURCE_LABEL: Record<string, string> = {
   offline: 'playing from the built-in book',
   book: 'playing a line from your repertoire',
   engine: 'out of known games, Stockfish is moving',
+  stockfish: 'playing its own moves',
   none: '',
 };
 
@@ -41,7 +42,8 @@ export function Game({ run, rep, side, bracketLabel, onAgain, onMenu, onLeaks }:
 
   const thinking = s.phase === 'opponent';
   const yourTurn = s.phase === 'mine';
-  const oppName = bracketLabel === 'Grandmasters' ? 'Grandmaster' : `Club player, ${bracketLabel}`;
+  const oppName =
+    bracketLabel === 'Grandmasters' ? 'Grandmaster' : bracketLabel.startsWith('Stockfish') ? bracketLabel : `Club player, ${bracketLabel}`;
   const yourLine =
     s.phase === 'done'
       ? s.freeResult ?? 'Game over'

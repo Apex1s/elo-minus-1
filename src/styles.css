@@ -1,5 +1,5 @@
 /*
-  Gambit Run: a chess club after dark.
+  elo -1: a chess club after dark.
   Walnut room, wooden board, cream scoresheets, a coach's handwriting in the margin,
   red pencil for slips, brass for streaks.
 */
@@ -433,8 +433,8 @@ h4 {
 }
 .card-note {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  bottom: 12px;
+  right: 14px;
   font-family: var(--hand);
   font-size: 16px;
   color: var(--pencil);
@@ -448,7 +448,7 @@ h4 {
 
 .pool-pick {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
   margin-bottom: 12px;
 }
@@ -475,6 +475,47 @@ h4 {
   border-color: var(--brass);
   background: var(--wood-2);
   box-shadow: inset 0 0 0 1px var(--brass);
+}
+.levels {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+  margin: 4px 0 12px;
+}
+.level {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+  border-radius: 6px;
+  border: 1px solid var(--seam);
+  background: var(--wood);
+}
+.level b {
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.level span {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.2;
+}
+.level.on {
+  background: var(--brass);
+  border-color: var(--brass-deep);
+  color: #20180f;
+}
+.level.on span {
+  color: #3d2d14;
+}
+.level.max b {
+  color: var(--pencil);
+}
+.level.max.on b {
+  color: #20180f;
 }
 .source-line {
   color: var(--muted);
@@ -534,16 +575,19 @@ h4 {
   align-items: start;
 }
 .table {
+  /* board size: fits the window height so the whole board is always visible */
+  --board: min(640px, calc(100svh - 290px));
   display: flex;
   flex-direction: column;
   gap: 10px;
   align-items: center;
+  width: 100%;
 }
 .plate {
   display: flex;
   align-items: center;
   gap: 14px;
-  width: min(100%, 650px);
+  width: min(100%, calc(max(var(--board), 260px) + 48px));
   padding: 8px 14px;
   border-radius: 8px;
   background: var(--wood);
@@ -655,10 +699,12 @@ h4 {
 .arena {
   display: flex;
   gap: 10px;
-  width: min(100%, 650px);
+  justify-content: center;
+  width: min(100%, calc(max(var(--board), 260px) + 48px));
 }
 .frame {
-  flex: 1;
+  flex: 0 1 auto;
+  min-width: 0;
   padding: 12px;
   border-radius: 6px;
   background:
@@ -687,9 +733,8 @@ h4 {
 .board-wrap {
   position: relative;
   aspect-ratio: 1;
-  width: 100%;
-  max-height: calc(100vh - 260px);
-  min-width: 240px;
+  width: max(var(--board), 260px);
+  max-width: 100%;
   margin: 0 auto;
   box-shadow: 0 0 0 2px #2b1d12;
 }
@@ -1410,8 +1455,8 @@ h4 {
   .rep-layout {
     grid-template-columns: 1fr;
   }
-  .board-wrap {
-    max-height: none;
+  .table {
+    --board: min(640px, calc(100vw - 80px), calc(100svh - 200px));
   }
 }
 
@@ -1446,6 +1491,9 @@ h4 {
   .pool-pick {
     grid-template-columns: 1fr;
   }
+  .levels {
+    grid-template-columns: repeat(4, 1fr);
+  }
   .plate {
     gap: 10px;
     padding: 6px 10px;
@@ -1469,8 +1517,8 @@ h4 {
   .evalbar-label {
     display: none;
   }
-  .board-wrap {
-    min-width: 0;
+  .table {
+    --board: calc(100vw - 60px);
   }
   .leak-grid {
     grid-template-columns: 1fr;

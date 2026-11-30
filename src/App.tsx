@@ -47,18 +47,18 @@ export function App() {
   const startRun = () => {
     if (!rep) return;
     setTab('play');
-    run.start({ rep, side: settings.side, pool: settings.pool, bracket });
+    run.start({ rep, side: settings.side, pool: settings.pool, engineElo: settings.engineElo, bracket });
   };
 
   return (
     <div className="app">
       <header className="topbar">
-        <button className="brand" onClick={() => setTab('play')} aria-label="Gambit Run home">
+        <button className="brand" onClick={() => setTab('play')} aria-label="elo -1 home">
           <span className="brand-mark" aria-hidden>
             ♞
           </span>
           <span className="brand-name">
-            Gambit <em>Run</em>
+            elo <em>-1</em>
           </span>
         </button>
         <nav className="tabs">
@@ -86,7 +86,7 @@ export function App() {
               run={run}
               rep={rep}
               side={settings.side}
-              bracketLabel={poolLabel(settings.pool, bracket)}
+              bracketLabel={poolLabel(settings.pool, bracket, settings.engineElo)}
               onAgain={startRun}
               onMenu={run.reset}
               onLeaks={() => setTab('leaks')}

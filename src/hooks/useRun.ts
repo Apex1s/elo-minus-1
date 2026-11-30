@@ -3,7 +3,7 @@ import { Chess, type Move } from 'chess.js';
 import { buildIndex, bookMoves, matchMove, type RepertoireIndex } from '../lib/repertoire';
 import { buildCandidates, weightedSample } from '../lib/sampling';
 import { getHumanMoves, poolLabel, type HumanSource, type OpponentPool, type RatingBracket } from '../lib/explorer';
-import { getEngine, type Analysis } from '../lib/engine';
+import { getEngine, strengthFor, type Analysis } from '../lib/engine';
 import { centipawnLoss, finalScore, BLUNDER_CP, MAX_MOVES, movePoints, multiplier, START_LIVES } from '../lib/scoring';
 import { loadLeaks, recordFail, recordSuccess, saveLeaks } from '../lib/leaks';
 import { saveRun } from '../lib/runs';
@@ -55,7 +55,7 @@ export interface RunState {
   /** White-POV eval in centipawns. */
   evalCp: number | null;
   evalMate: number | null;
-  source: HumanSource | 'engine' | 'book' | null;
+  source: HumanSource | 'engine' | 'stockfish' | 'book' | null;
   /** Where the opponent's last move came from, e.g. "12,431 games · e.g. Carlsen - Anand, 2014". */
   sourceInfo: string | null;
   /** Arrow for the move you should have played (shown until the opponent replies). */
@@ -74,6 +74,8 @@ export interface RunConfig {
   rep: Repertoire;
   side: Side;
   pool: OpponentPool;
+  /** Stockfish strength when pool is 'engine' (800 to 3800). */
+  engineElo: number;
   bracket: RatingBracket;
 }
 
@@ -164,7 +166,7 @@ export function useRun() {
         openingId: c.rep.id,
         openingName: c.rep.name,
         side: c.side,
-        rating: poolLabel(c.pool, c.bracket),
+        rating: poolLabel(c.pool, c.bracket, c.engineElo),
         score,
         depth: s.myMoves,
         correct: s.correct,
@@ -223,13 +225,25 @@ export function useRun() {
       const fen = game.current.fen();
       const path = sanPath();
       const book = bookMoves(index.current, fen).map((e) => e.san);
-      const [human] = await Promise.all([getHumanMoves(fen, c.pool, c.bracket), sleep(380)]);
-      if (id !== runId.current) return;
+      let pick: string | null = null;
+      let source: RunState['source'] = null;
+      let human: Awaited<ReturnType<typeof getHumanMoves>> = { moves: null, source: 'none' };
 
-      const myLeaks = leaks.current.filter((l) => l.openingId === c.rep.id && l.side === c.side);
-      const cands = buildCandidates(human.moves, book, myLeaks, path);
-      let pick = weightedSample(cands)?.san ?? null;
-      let source: RunState['source'] = pick ? (book.length && human.source === 'none' ? 'book' : human.source) : null;
+      if (c.pool === 'engine') {
+        // Stockfish at the chosen strength plays its own move, book or not.
+        const { strength, depth } = strengthFor(c.engineElo);
+        const [a] = await Promise.all([getEngine().analyze(fen, depth, 1, strength), sleep(250)]);
+        if (id !== runId.current) return;
+        pick = a?.best ? uciToSan(fen, a.best) : null;
+        source = 'stockfish';
+      } else {
+        [human] = await Promise.all([getHumanMoves(fen, c.pool, c.bracket), sleep(380)]);
+        if (id !== runId.current) return;
+        const myLeaks = leaks.current.filter((l) => l.openingId === c.rep.id && l.side === c.side);
+        const cands = buildCandidates(human.moves, book, myLeaks, path);
+        pick = weightedSample(cands)?.san ?? null;
+        source = pick ? (book.length && human.source === 'none' ? 'book' : human.source) : null;
+      }
 
       if (!pick) {
         const a = await getEngine().analyze(fen, 10, 3);

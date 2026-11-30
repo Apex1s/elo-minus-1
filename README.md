@@ -1,61 +1,63 @@
-# Gambit Run
+# elo -1
 
-A roguelike chess opening trainer. Pick a side, an opening and an opponent (grandmasters or club
-players at a rating), then survive 12 moves with 3 lives. The opponent doesn't follow a script: at each
-position it samples a reply from real game frequencies, and it leans toward the positions where you've
-failed before.
+**Play it: https://apex1s.github.io/elo-minus-1/**
 
-## Run it
+A chess opening trainer that plays like a roguelike. Pick a side, an opening and an opponent, then try to
+get through the first 12 moves with 3 hearts. The opponent never follows a script. It answers the way
+real players do, and it keeps steering you back into the positions you got wrong last time.
 
-```bash
-npm install        # also copies the Stockfish WASM engine into public/stockfish
-npm run dev        # http://localhost:5199
-npm test           # vitest unit tests
-npm run build      # typecheck + production build in dist/
-```
+Everything runs in your browser. No account, no server, your games stay on your device.
 
-Node 18+ is required.
+## Opponents
+
+| Mode | What you face |
+| --- | --- |
+| **Grandmasters** | Replies sampled from over-the-board master games (2200+ FIDE), live from the Lichess masters database. No token needed. |
+| **Club players** | Replies sampled from Lichess blitz and rapid games at 1000 to 1400, 1400 to 1800, 1800 to 2200 or 2200+. Needs a free Lichess token (see below). |
+| **Stockfish** | The engine itself at 800, 1200, 1600, 2000, 2400, 2800, 3200, or **3800**: Stockfish with no strength limit, thinking 2.5 seconds a move. |
+
+Engine levels are approximate. 1600 to 3200 use Stockfish's own Elo limit. 800 and 1200 use its
+skill setting. 3800 is simply full strength.
 
 ## How a run works
 
 | Rule | Detail |
 | --- | --- |
-| Lives | 3. You lose one if you **leave your repertoire** (book position, different move) or play a move Stockfish rates **≥ 1.0 pawn worse** than the best move (off-book positions). |
-| After a mistake | Your move **stays on the board**. The better move is shown as an arrow plus a one-line reason (and in the move list), then the game goes on from your actual position, and the opponent will punish it if it can. |
-| End | After your 12th move, or when lives reach 0. |
-| Play it out | From the end-of-run screen, keep playing the same game, unscored, until mate or a draw. Stockfish still points out better moves. |
-| Score | `10 × combo` per correct move (combo goes up ×0.5 every 3 correct moves in a row, max ×4) + `5 × depth` + `best streak²`. |
-| Opponent | In book, it only picks replies from your repertoire, weighted by how often they're played in the chosen database. Off-book, it plays the popular moves from that database. With no data, it plays a near-best Stockfish move. |
-| Leaks | Every miss is stored (FEN, your move, the right move, count). Branches leading to your leaks get more weight. Getting a leak right halves its weight (spaced repetition). |
+| Hearts | 3. You lose one if you **leave your repertoire** (your book says another move) or play a move Stockfish rates **at least 1 pawn worse** than the best one (once you are out of book). |
+| After a mistake | Your move **stays on the board**. The better move shows as an arrow, in the coach's note and on the scoresheet, then the game carries on from where you actually are. |
+| End | After your 12th move, or when your hearts run out. |
+| Play it out | From the report card you can keep playing the same game, unscored, until mate or a draw. |
+| Score | `10 × streak bonus` per good move (bonus goes up by 0.5 every 3 good moves in a row, max ×4), plus `5 × moves reached`, plus `best streak²`. |
+| Leaks | Every slip is saved. Opponents lean toward the branches where you slip most. Get one right and it calms down (spaced repetition). |
 
-You can train any opening from either side. For example, picking **Black + Italian** means you answer
-with the Black moves of the Italian lines.
+You can train any opening from either side. Picking **Black + Italian** means you answer with the
+Black moves of the Italian lines.
 
-## Opponent data
+## Run it yourself
 
-**Grandmasters (default):** replies come from the Lichess *masters* database: over-the-board games
-between 2200+ FIDE players. It needs no token. The panel shows how many master games reached the
-position and a notable one (e.g. "Carlsen vs Anand, 2014").
+```bash
+npm install        # also copies the Stockfish WASM engine into public/stockfish
+npm run dev        # http://localhost:5199
+npm test           # unit tests (vitest)
+npm run build      # typecheck + production build in dist/
+```
 
-**Club players:** replies come from Lichess blitz/rapid games at the rating bracket you pick. This
-endpoint now requires a personal API token.
+Node 18 or newer. Every push to `main` runs the tests, builds the site and deploys it to GitHub Pages
+(`.github/workflows/deploy.yml`).
 
-If either source is unreachable, the app uses a bundled offline book
-([src/data/fallbackBook.json](src/data/fallbackBook.json)) plus Stockfish, so it always works offline.
+## Lichess token (club-player mode only)
 
-To use live club-player data, create a token at lichess.org → Preferences → API access tokens (no scopes needed), then either:
+The Lichess explorer for regular players needs a personal API token. Create one at lichess.org, under
+Preferences, then API access tokens. It needs no permissions. Then either paste it in the app (setup
+screen, "Add a token", stored only in your browser) or put `VITE_LICHESS_TOKEN=lip_xxx` in `.env.local`.
 
-- paste it in the app (Run screen → "use live data"), stored only in your browser, or
-- create `.env.local` with `VITE_LICHESS_TOKEN=lip_xxx` and restart `npm run dev`.
-
-Responses are cached in `localStorage` per position and pool/rating bracket. If a request fails (401,
-rate limit, timeout, offline), the app falls back to the offline book.
+If any data source is unreachable, a small built-in book
+([src/data/fallbackBook.json](src/data/fallbackBook.json)) plus Stockfish takes over, so the app always works.
 
 ## Adding openings
 
-**In the app:** Repertoire tab → add an opening (name + side) → paste PGN → *Add lines*. Headers,
-comments, NAGs and nested variations are supported. Each variation becomes its own line, and illegal
-moves are reported. Edits are saved in `localStorage`; *Reset to starter* restores the shipped set.
+**In the app:** Repertoire tab, add an opening (name and side), paste PGN, press *Add lines*. Headers,
+comments and nested variations work. Each variation becomes its own line.
 
 **In the code:** edit [src/data/repertoires.json](src/data/repertoires.json):
 
@@ -64,27 +66,30 @@ moves are reported. Edits are saved in `localStorage`; *Reset to starter* restor
   "id": "caro-kann",
   "name": "Caro-Kann",
   "side": "black",
-  "blurb": "1.e4 c6: solid and annoying.",
+  "blurb": "1.e4 c6. Solid and annoying.",
   "lines": [
     { "name": "Advance", "pgn": "1. e4 c6 2. d4 d5 3. e5 Bf5 4. Nf3 e6 5. Be2 c5" }
   ]
 }
 ```
 
-`npm test` checks that every starter line is legal. You can also add realistic reply frequencies for
-your new branch points to `fallbackBook.json` (keyed by the SAN move path from the start position).
+`npm test` checks that every starter line is legal.
 
 ## Project layout
 
 ```
 src/
-  lib/          pure logic: pgn parsing, repertoire index, sampling, scoring, leaks,
-                Lichess client + offline book, Stockfish worker wrapper, storage
-  hooks/useRun  the run state machine (opponent → you → judge → feedback)
-  screens/      Setup, Game, Leaks, Stats (recharts, lazy-loaded), Repertoire editor
-  components/   Board (react-chessboard + chess.js, drag & click-to-move), HUD, move list
-  data/         starter repertoires and offline human book
+  lib/          pgn parsing, repertoire index, sampling, scoring, leaks, coach voice,
+                Lichess client and offline book, Stockfish worker wrapper and levels
+  hooks/useRun  the game loop (opponent, you, judge, feedback)
+  screens/      Setup, Game, Leaks, Record (charts, lazy-loaded), Repertoire editor
+  components/   Board (react-chessboard + chess.js), nameplates and HUD, scoresheet
+  data/         starter repertoires and offline book
 ```
 
-The engine is Stockfish 19 *lite, single-threaded* WASM (npm `stockfish`), run as a Web Worker at
-depth 12. It needs no special COOP/COEP headers.
+Engine: Stockfish 19 lite, single-threaded WASM, in a Web Worker. Opening data: the Lichess opening
+explorer. Fonts: Fraunces, Karla and Caveat (bundled).
+
+## License
+
+Code is MIT. Stockfish is GPLv3 and is loaded unmodified from the `stockfish` npm package (source: https://github.com/nmrugg/stockfish.js).

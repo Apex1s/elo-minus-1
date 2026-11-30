@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { RATING_BRACKETS, getToken, liveAvailable, setToken } from '../lib/explorer';
+import { ENGINE_LEVELS } from '../lib/engine';
 import { loadRuns } from '../lib/runs';
 import { loadLeaks } from '../lib/leaks';
 import type { Settings } from '../lib/settings';
@@ -104,7 +105,21 @@ export function Setup({ reps, settings, onChange, onStart }: Props) {
             <b>Club players</b>
             <span>Replies from Lichess blitz and rapid games at a rating you choose. More surprises, more traps.</span>
           </button>
+          <button className={`pool ${settings.pool === 'engine' ? 'on' : ''}`} onClick={() => set({ pool: 'engine' })}>
+            <b>Stockfish</b>
+            <span>The engine itself, from 800 all the way to 3800. It plays its own move, so expect it to leave your book.</span>
+          </button>
         </div>
+        {settings.pool === 'engine' && (
+          <div className="levels">
+            {ENGINE_LEVELS.map((l) => (
+              <button key={l.elo} className={`level ${settings.engineElo === l.elo ? 'on' : ''} ${l.elo >= 3800 ? 'max' : ''}`} onClick={() => set({ engineElo: l.elo })}>
+                <b>{l.elo}</b>
+                <span>{l.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {settings.pool === 'lichess' && (
           <div className="chips">
             {RATING_BRACKETS.map((b) => (
@@ -115,7 +130,11 @@ export function Setup({ reps, settings, onChange, onStart }: Props) {
           </div>
         )}
         <p className="source-line">
-          {settings.pool === 'masters' ? (
+          {settings.pool === 'engine' ? (
+            settings.engineElo >= 3800
+              ? 'No strength limit, and it thinks 2.5 seconds per move. Good luck.'
+              : `Stockfish limited to roughly ${settings.engineElo} Elo. Ratings at this level are approximate.`
+          ) : settings.pool === 'masters' ? (
             'Master games come live from the Lichess database. If it is unreachable, a small built-in book takes over.'
           ) : (
             <>
@@ -163,7 +182,7 @@ export function Setup({ reps, settings, onChange, onStart }: Props) {
           Start the game
         </button>
         <span className="start-note">
-          {settings.side === 'white' ? 'White' : 'Black'}, {chosen?.name}, against {settings.pool === 'masters' ? 'grandmasters' : 'club players'}
+          {settings.side === 'white' ? 'White' : 'Black'}, {chosen?.name}, against {settings.pool === 'masters' ? 'grandmasters' : settings.pool === 'engine' ? `Stockfish ${settings.engineElo}` : 'club players'}
         </span>
       </div>
     </div>

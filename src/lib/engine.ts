@@ -17,6 +17,34 @@ export interface Analysis {
   lines: PvLine[];
 }
 
+/** How strong the engine should play. Analysis for judging always uses full strength. */
+export interface Strength {
+  /** UCI_Elo limit (Stockfish accepts 1320 to 3190). */
+  limitElo?: number;
+  /** Skill Level 0 to 20, for play below 1320. */
+  skill?: number;
+  /** Think for this long instead of searching to a fixed depth. */
+  movetime?: number;
+}
+
+/** Opponent levels for the Stockfish mode. 3800 means no limits at all. */
+export const ENGINE_LEVELS: { elo: number; name: string }[] = [
+  { elo: 800, name: 'Beginner' },
+  { elo: 1200, name: 'Casual' },
+  { elo: 1600, name: 'Club' },
+  { elo: 2000, name: 'Expert' },
+  { elo: 2400, name: 'Master' },
+  { elo: 2800, name: 'Super GM' },
+  { elo: 3200, name: 'Engine' },
+  { elo: 3800, name: 'Stockfish, no limits' },
+];
+
+export function strengthFor(elo: number): { strength: Strength; depth: number } {
+  if (elo >= 3800) return { strength: { movetime: 2500 }, depth: 30 };
+  if (elo >= 1320) return { strength: { limitElo: Math.min(elo, 3190) }, depth: 18 };
+  return { strength: { skill: elo <= 800 ? 0 : 3 }, depth: elo <= 800 ? 5 : 8 };
+}
+
 const ENGINE_URL = `${import.meta.env.BASE_URL}stockfish/stockfish-19-lite-single.js`;
 
 export function mateToCp(mate: number): number {
@@ -75,28 +103,29 @@ export class Engine {
     this.generation++;
   }
 
-  analyze(fen: string, depth = 12, multipv = 1): Promise<Analysis | null> {
+  analyze(fen: string, depth = 12, multipv = 1, strength?: Strength): Promise<Analysis | null> {
     const key = `${fen}|${depth}|${multipv}`;
-    const hit = this.cache.get(key);
+    // Weakened or timed play is not cached: we want variety, and it must never leak into judging.
+    const hit = strength ? undefined : this.cache.get(key);
     if (hit) return Promise.resolve(hit);
     const gen = this.generation;
     const job = this.chain.then(async () => {
       if (gen !== this.generation) return null;
       const ok = await this.ready;
       if (!ok || !this.worker) return null;
-      const res = await this.run(fen, depth, multipv);
-      if (res) this.cache.set(key, res);
+      const res = await this.run(fen, depth, multipv, strength);
+      if (res && !strength) this.cache.set(key, res);
       return res;
     });
     this.chain = job.catch(() => null);
     return job;
   }
 
-  private run(fen: string, depth: number, multipv: number): Promise<Analysis | null> {
+  private run(fen: string, depth: number, multipv: number, strength?: Strength): Promise<Analysis | null> {
     const w = this.worker!;
     return new Promise((resolve) => {
       const lines = new Map<number, PvLine & { depth: number }>();
-      const guard = setTimeout(() => w.postMessage('stop'), 10000);
+      const guard = setTimeout(() => w.postMessage('stop'), (strength?.movetime ?? 0) + 10000);
       this.listener = (line: string) => {
         if (line.startsWith('info') && line.includes(' pv ') && line.includes(' score ')) {
           const t = line.split(' ');
@@ -122,9 +151,14 @@ export class Engine {
           resolve({ fen, depth, best, lines: sorted });
         }
       };
+      // Strength is set on every job so a weakened opponent never affects move judging.
+      const limited = strength?.limitElo !== undefined;
+      w.postMessage(`setoption name UCI_LimitStrength value ${limited}`);
+      if (limited) w.postMessage(`setoption name UCI_Elo value ${strength!.limitElo}`);
+      w.postMessage(`setoption name Skill Level value ${strength?.skill ?? 20}`);
       w.postMessage(`setoption name MultiPV value ${multipv}`);
       w.postMessage(`position fen ${fen}`);
-      w.postMessage(`go depth ${depth}`);
+      w.postMessage(strength?.movetime ? `go movetime ${strength.movetime}` : `go depth ${depth}`);
     });
   }
 }

@@ -6,11 +6,12 @@ export interface Settings {
   openingId: string;
   bracketId: string;
   sound: boolean;
-  pool: 'lichess' | 'masters';
+  pool: 'lichess' | 'masters' | 'engine';
+  engineElo: number;
 }
 
 const KEY = 'gr.settings.v1';
-const DEFAULTS: Settings = { side: 'white', openingId: 'italian', bracketId: 'inter', sound: false, pool: 'masters' };
+const DEFAULTS: Settings = { side: 'white', openingId: 'italian', bracketId: 'inter', sound: false, pool: 'masters', engineElo: 2000 };
 
 export function loadSettings(): Settings {
   return { ...DEFAULTS, ...loadJSON<Partial<Settings>>(KEY, {}) };
