@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { RATING_BRACKETS, getToken, liveAvailable, setToken } from '../lib/explorer';
 import { ENGINE_LEVELS } from '../lib/engine';
+import { OpeningSearch } from '../components/OpeningSearch';
 import { loadRuns } from '../lib/runs';
 import { loadLeaks } from '../lib/leaks';
 import type { Settings } from '../lib/settings';
@@ -11,9 +12,11 @@ interface Props {
   settings: Settings;
   onChange: (fn: (s: Settings) => Settings) => void;
   onStart: () => void;
+  onPickOpening: (rep: Repertoire) => void;
+  onRemoveOpening: (id: string) => void;
 }
 
-export function Setup({ reps, settings, onChange, onStart }: Props) {
+export function Setup({ reps, settings, onChange, onStart, onPickOpening, onRemoveOpening }: Props) {
   const [token, setTok] = useState(getToken());
   const [live, setLive] = useState(liveAvailable());
   const [showToken, setShowToken] = useState(false);
@@ -62,7 +65,7 @@ export function Setup({ reps, settings, onChange, onStart }: Props) {
           <span className="step-n">2</span> Which opening?
         </h2>
         <div className="openings">
-          {reps.map((r, i) => {
+          {reps.filter((r) => !r.auto).map((r, i) => {
             const b = best(r.id, settings.side);
             const lk = leakCount(r.id, settings.side);
             return (
@@ -84,7 +87,20 @@ export function Setup({ reps, settings, onChange, onStart }: Props) {
             );
           })}
         </div>
-        {chosen && chosen.side !== settings.side && (
+        <OpeningSearch
+          picked={reps.filter((r) => r.auto)}
+          selectedId={settings.openingId}
+          onPick={onPickOpening}
+          onSelect={(id) => set({ openingId: id })}
+          onRemove={onRemoveOpening}
+        />
+        {chosen?.auto ? (
+          <p className="hint">
+            {chosen.name} ({chosen.eco}) sets the moves up to move{' '}
+            {Math.ceil((chosen.lines[0]?.pgn.split(' ').filter((t) => !/^\d+\.$/.test(t)).length ?? 0) / 2)}. After that, your book is
+            whatever the masters play most, all the way to move 12.
+          </p>
+        ) : chosen && chosen.side !== settings.side && (
           <p className="hint">
             You'll be on the other side of the {chosen.name}, answering with the {settings.side === 'white' ? 'White' : 'Black'} moves from
             these lines.

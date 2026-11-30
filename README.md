@@ -8,6 +8,17 @@ real players do, and it keeps steering you back into the positions you got wrong
 
 Everything runs in your browser. No account, no server, your games stay on your device.
 
+## Every opening
+
+Five hand-written repertoires ship with the app (Italian, Najdorf, Queen's Gambit, London, French), and
+you can search **every named opening there is**: all 3,865 lines of the Lichess opening catalog, ECO A00
+to E99, by name, ECO code or moves. There is also a *Surprise me* button.
+
+A named opening only fixes the first few moves, so after its last move the app keeps going with
+**master theory**: your expected move is whatever grandmasters play most in that position (plus any
+other move they choose in at least 15% of games), all the way to move 12. Positions with fewer than 12
+master games have no theory, and Stockfish judges you instead.
+
 ## Opponents
 
 | Mode | What you face |
@@ -23,7 +34,7 @@ skill setting. 3800 is simply full strength.
 
 | Rule | Detail |
 | --- | --- |
-| Hearts | 3. You lose one if you **leave your repertoire** (your book says another move) or play a move Stockfish rates **at least 1 pawn worse** than the best one (once you are out of book). |
+| Hearts | 3. You lose one if you **leave your repertoire** (your book, or master theory for catalog openings, says another move) or play a move Stockfish rates **at least 1 pawn worse** than the best one (once you are out of book). |
 | After a mistake | Your move **stays on the board**. The better move shows as an arrow, in the coach's note and on the scoresheet, then the game carries on from where you actually are. |
 | End | After your 12th move, or when your hearts run out. |
 | Play it out | From the report card you can keep playing the same game, unscored, until mate or a draw. |
@@ -84,11 +95,12 @@ src/
   hooks/useRun  the game loop (opponent, you, judge, feedback)
   screens/      Setup, Game, Leaks, Record (charts, lazy-loaded), Repertoire editor
   components/   Board (react-chessboard + chess.js), nameplates and HUD, scoresheet
-  data/         starter repertoires and offline book
+  data/         starter repertoires, offline book, opening catalog (built by scripts/build-openings.mjs)
 ```
 
 Engine: Stockfish 19 lite, single-threaded WASM, in a Web Worker. Opening data: the Lichess opening
-explorer. Fonts: Fraunces, Karla and Caveat (bundled).
+explorer. Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
+(CC0). Fonts: Fraunces, Karla and Caveat (bundled).
 
 ## License
 

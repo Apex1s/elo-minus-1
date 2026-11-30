@@ -219,6 +219,29 @@ export async function getHumanMoves(fen: string, pool: OpponentPool, bracket: Ra
   return { moves: null, source: 'none' };
 }
 
+/** A position needs at least this many master games before its moves count as theory. */
+export const THEORY_MIN_GAMES = 12;
+/** A move is theory if masters chose it in at least this share of games (the top move always counts). */
+export const THEORY_MIN_SHARE = 0.15;
+
+/**
+ * Which moves count as "book" in a position, from database counts: the most played move,
+ * plus any other move with a real share of the games. Empty when the position is too rare.
+ */
+export function theoryMoves(moves: readonly MoveCount[] | null): string[] {
+  if (!moves || moves.length === 0) return [];
+  const total = moves.reduce((s, m) => s + m.count, 0);
+  if (total < THEORY_MIN_GAMES) return [];
+  const sorted = [...moves].sort((a, b) => b.count - a.count);
+  return sorted.filter((m, i) => i === 0 || m.count / total >= THEORY_MIN_SHARE).map((m) => m.san);
+}
+
+/** Master-game theory for a position (live masters database, cached; offline book as a fallback). */
+export async function getTheory(fen: string): Promise<string[]> {
+  const r = await getHumanMoves(fen, 'masters', RATING_BRACKETS[0]!);
+  return theoryMoves(r.moves);
+}
+
 export function clearExplorerCache(): void {
   for (const k of keysWithPrefix(CACHE_PREFIX)) removeKey(k);
 }

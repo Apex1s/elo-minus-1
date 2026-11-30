@@ -10,6 +10,10 @@ export interface Repertoire {
   name: string;
   side: Side;
   blurb?: string;
+  /** ECO code, for openings picked from the catalog. */
+  eco?: string;
+  /** After the written lines run out, the master-game main line counts as your book. */
+  auto?: boolean;
   lines: RepertoireLine[];
 }
 

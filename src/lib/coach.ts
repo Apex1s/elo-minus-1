@@ -16,6 +16,10 @@ export const coach = {
   offLine: (yours: string, book: string) => `Not your line. You play ${book} here, not ${yours}.`,
   offLineDetail: (line: string, others: string[]) =>
     `That is "${line}" in your repertoire${others.length ? ` (also fine: ${others.join(', ')})` : ''}. Play on from where you are.`,
+  offTheory: (yours: string, main: string) => `Masters play ${main} here, not ${yours}.`,
+  offTheoryDetail: (others: string[]) =>
+    `That's the main line in master games${others.length ? ` (also seen: ${others.join(', ')})` : ''}. Play on from where you are.`,
+  theory: () => pick(['Main line. Grandmasters agree.', 'That is what the masters play.', 'Straight out of master games.']),
   blunder: (best: string) => pick([`Careful. ${best} was the move.`, `Ouch. Look at ${best} instead.`, `Hmm. ${best} was much better.`]),
   blunderDetail: (yours: string, pawns: string) => `${yours} costs about ${pawns} pawns. Play on and try to hold it together.`,
   mateDetail: (yours: string) => `${yours} allows a mating attack. See if you can find a defence.`,

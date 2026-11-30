@@ -92,7 +92,20 @@ export function App() {
               onLeaks={() => setTab('leaks')}
             />
           ) : (
-            <Setup reps={reps} settings={settings} onChange={setSettings} onStart={startRun} />
+            <Setup
+              reps={reps}
+              settings={settings}
+              onChange={setSettings}
+              onStart={startRun}
+              onPickOpening={(r) => {
+                if (!reps.some((x) => x.id === r.id)) updateReps([...reps, r]);
+                setSettings((s) => ({ ...s, openingId: r.id }));
+              }}
+              onRemoveOpening={(id) => {
+                updateReps(reps.filter((x) => x.id !== id));
+                if (settings.openingId === id) setSettings((s) => ({ ...s, openingId: reps.find((x) => !x.auto)?.id ?? 'italian' }));
+              }}
+            />
           ))}
         {tab === 'leaks' && <Leaks reps={reps} />}
         {tab === 'stats' && (

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chess, type Move } from 'chess.js';
 import { buildIndex, bookMoves, matchMove, type RepertoireIndex } from '../lib/repertoire';
 import { buildCandidates, weightedSample } from '../lib/sampling';
-import { getHumanMoves, poolLabel, type HumanSource, type OpponentPool, type RatingBracket } from '../lib/explorer';
+import { getHumanMoves, getTheory, poolLabel, type HumanSource, type OpponentPool, type RatingBracket } from '../lib/explorer';
 import { getEngine, strengthFor, type Analysis } from '../lib/engine';
 import { centipawnLoss, finalScore, BLUNDER_CP, MAX_MOVES, movePoints, multiplier, START_LIVES } from '../lib/scoring';
 import { loadLeaks, recordFail, recordSuccess, saveLeaks } from '../lib/leaks';
@@ -133,6 +133,7 @@ export function useRun() {
   const leaks = useRef<Leak[]>([]);
   const runId = useRef(0);
   const prefetch = useRef<Promise<Analysis | null> | null>(null);
+  const theoryFor = useRef<{ fen: string; p: Promise<string[]> } | null>(null);
   const feedbackId = useRef(0);
   const ended = useRef(false);
 
@@ -186,6 +187,14 @@ export function useRun() {
       const p = getEngine().analyze(fen, 12);
       prefetch.current = p;
       patch({ phase: 'mine', fen });
+      // Catalog openings: past the named line, master theory decides whether you're still in book.
+      const rep = cfg.current?.rep;
+      if (rep?.auto && bookMoves(index.current, fen).length === 0) {
+        theoryFor.current = { fen, p: getTheory(fen) };
+        void theoryFor.current.p.then((t) => {
+          if (id === runId.current && game.current.fen() === fen) patch({ inBook: t.length > 0 });
+        });
+      }
       void p.then((a) => {
         if (id !== runId.current || game.current.fen() !== fen) return;
         const e = whitePov(a);
@@ -273,7 +282,8 @@ export function useRun() {
           ? `${human.games.toLocaleString('en-US')} ${c.pool === 'masters' ? 'master ' : ''}games reached this${human.topGame ? `, like ${human.topGame}` : ''}`
           : null;
       play('move');
-      const inBook = bookMoves(index.current, game.current.fen()).length > 0;
+      // Catalog openings keep the previous status until master theory for the new position arrives.
+      const inBook = bookMoves(index.current, game.current.fen()).length > 0 || (c.rep.auto ? stateRef.current.inBook : false);
       patch((s) => ({
         fen: game.current.fen(),
         lastMove: { from: m.from, to: m.to },
@@ -451,9 +461,26 @@ export function useRun() {
             detail: coach.offLineDetail(exp.lines[0] ?? 'your line', others),
           };
         } else {
-          const j = await judge(id, fenBefore, fenAfter, m);
-          if (!j) return;
-          verdict = j;
+          // Catalog opening past its named line: the master main line is your book.
+          const theory = c.rep.auto
+            ? await (theoryFor.current?.fen === fenBefore ? theoryFor.current.p : getTheory(fenBefore))
+            : [];
+          if (id !== runId.current) return;
+          if (theory.includes(m.san)) {
+            verdict = { ok: true, how: 'book', note: coach.theory(), line: 'master games' };
+          } else if (theory.length > 0) {
+            verdict = {
+              ok: false,
+              correct: theory[0]!,
+              reason: 'book',
+              title: coach.offTheory(m.san, theory[0]!),
+              detail: coach.offTheoryDetail(theory.slice(1)),
+            };
+          } else {
+            const j = await judge(id, fenBefore, fenAfter, m);
+            if (!j) return;
+            verdict = j;
+          }
         }
         if (id !== runId.current) return;
 
@@ -477,7 +504,7 @@ export function useRun() {
             plies: s.plies.map((p, i) => (i === s.plies.length - 1 ? { ...p, verdict: how } : p)),
           };
           patch(next);
-          say('good', verdict.note ?? coach.engineSolid(), comboUp ? coach.comboUp(multiplier(streak)) : how === 'book' ? `From your ${verdict.line ?? 'repertoire'} line.` : 'Stockfish checked it.', pts);
+          say('good', verdict.note ?? coach.engineSolid(), comboUp ? coach.comboUp(multiplier(streak)) : how === 'book' ? (verdict.line === 'master games' ? 'Theory from master games.' : `From your ${verdict.line ?? 'repertoire'} line.`) : 'Stockfish checked it.', pts);
           afterMyMove(id, movesDone, s.lives);
           return;
         }
