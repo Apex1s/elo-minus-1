@@ -8,12 +8,10 @@ export interface Settings {
   sound: boolean;
   pool: 'lichess' | 'masters' | 'engine';
   engineElo: number;
-  /** Show a hint arrow for the right move on each of your turns. */
-  hints: boolean;
 }
 
 const KEY = 'gr.settings.v1';
-const DEFAULTS: Settings = { side: 'white', openingId: 'italian', bracketId: 'inter', sound: false, pool: 'masters', engineElo: 2000, hints: true };
+const DEFAULTS: Settings = { side: 'white', openingId: 'italian', bracketId: 'inter', sound: false, pool: 'masters', engineElo: 2000 };
 
 export function loadSettings(): Settings {
   return { ...DEFAULTS, ...loadJSON<Partial<Settings>>(KEY, {}) };

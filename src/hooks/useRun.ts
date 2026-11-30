@@ -460,6 +460,8 @@ export function useRun() {
       const path = game.current.history().slice(0, -1);
       const fenAfter = game.current.fen();
       const freeplay = stateRef.current.freeplay;
+      // The right move for this position, worked out while you were thinking. It is only revealed after you move.
+      const planned = stateRef.current.suggestion;
       play('move');
       patch((s) => ({
         phase: 'checking',
@@ -506,8 +508,12 @@ export function useRun() {
 
         // 3. Words, arrows and score.
         const leftBook = bookMove !== null;
-        const better = leftBook ? bookMove! : grade !== 'good' ? bestSan : null;
-        const chances = coach.chances(winBefore, winAfter);
+        // The right move: your book if you left it, the move you played if it was book, else the planned/engine move.
+        const right = leftBook ? bookMove! : bookLine ? m.san : (planned?.san ?? bestSan ?? m.san);
+        const why = leftBook ? 'your line' : bookLine ? (bookLine === 'master games' ? 'the master main line' : `your ${bookLine} line`) : (planned?.why ?? "Stockfish's choice");
+        const foundIt = right === m.san;
+        const better = foundIt ? null : right;
+        const chances = `${foundIt ? coach.foundIt(right, why) : coach.rightMove(right, why)} ${coach.chances(winBefore, winAfter)}`;
         let kind: Feedback['kind'];
         let title: string;
         if (leftBook) {
@@ -530,7 +536,9 @@ export function useRun() {
           title = isBest ? coach.engineTop() : coach.engineSolid();
         }
         const solid = !leftBook && (grade === 'good' || grade === 'inaccuracy');
-        const verdict: Verdict = freeplay ? (better ? (kind === 'bad' ? 'miss' : 'inacc') : 'free') : leftBook || kind === 'bad' ? 'miss' : better ? 'inacc' : bookLine ? 'book' : 'engine';
+        const verdict: Verdict = freeplay
+          ? kind === 'bad' ? 'miss' : grade === 'inaccuracy' ? 'inacc' : 'free'
+          : leftBook || kind === 'bad' ? 'miss' : grade === 'inaccuracy' ? 'inacc' : bookLine ? 'book' : 'engine';
         const hm = better ? sanToMove(fenBefore, better) : null;
 
         const s = stateRef.current;

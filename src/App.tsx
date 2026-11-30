@@ -87,8 +87,6 @@ export function App() {
               rep={rep}
               side={settings.side}
               bracketLabel={poolLabel(settings.pool, bracket, settings.engineElo)}
-              showHints={settings.hints}
-              onToggleHints={() => setSettings((s) => ({ ...s, hints: !s.hints }))}
               onAgain={startRun}
               onMenu={run.reset}
               onLeaks={() => setTab('leaks')}

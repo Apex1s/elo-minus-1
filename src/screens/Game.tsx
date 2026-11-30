@@ -13,8 +13,6 @@ interface Props {
   rep: Repertoire;
   side: Side;
   bracketLabel: string;
-  showHints: boolean;
-  onToggleHints: () => void;
   onAgain: () => void;
   onMenu: () => void;
   onLeaks: () => void;
@@ -31,10 +29,9 @@ const SOURCE_LABEL: Record<string, string> = {
   none: '',
 };
 
-const HINT_COLOR = 'rgba(214, 168, 64, 0.55)';
 const BETTER_COLOR = 'rgba(84, 120, 52, 0.92)';
 
-export function Game({ run, rep, side, bracketLabel, showHints, onToggleHints, onAgain, onMenu, onLeaks }: Props) {
+export function Game({ run, rep, side, bracketLabel, onAgain, onMenu, onLeaks }: Props) {
   const { state: s, tryMove } = run;
   const [flash, setFlash] = useState<'good' | 'bad' | null>(null);
 
@@ -67,7 +64,6 @@ export function Game({ run, rep, side, bracketLabel, showHints, onToggleHints, o
               : 'Waiting for your opponent';
 
   const arrows: BoardArrow[] = [];
-  if (yourTurn && showHints && s.suggestion) arrows.push({ from: s.suggestion.from, to: s.suggestion.to, color: HINT_COLOR });
   if (s.hint) arrows.push({ from: s.hint.from, to: s.hint.to, color: BETTER_COLOR });
   const theirs = s.myWin === null ? null : 100 - s.myWin;
 
@@ -118,25 +114,6 @@ export function Game({ run, rep, side, bracketLabel, showHints, onToggleHints, o
           <Depth moves={s.myMoves} side={side} />
         </div>
 
-        <div className={`hintbar ${showHints ? 'on' : ''}`}>
-          <span className="hintbar-text">
-            {!showHints
-              ? 'Hints are off. Play from memory.'
-              : yourTurn && s.suggestion
-                ? (
-                    <>
-                      Hint: <b>{s.suggestion.san}</b>, {s.suggestion.why}
-                    </>
-                  )
-                : yourTurn
-                  ? 'Working out the best move...'
-                  : 'A hint appears on each of your turns.'}
-          </span>
-          <button className="linkish" onClick={onToggleHints}>
-            {showHints ? 'Hide hints' : 'Show hints'}
-          </button>
-        </div>
-
         <div className="note-slot" aria-live="polite">
           {s.feedback ? (
             <div className={`note note-${s.feedback.kind}`} key={s.feedback.id}>
@@ -152,7 +129,7 @@ export function Game({ run, rep, side, bracketLabel, showHints, onToggleHints, o
               <p className="note-detail">
                 {s.freeplay
                   ? 'No score from here. Hints and winning chances keep going until the game ends.'
-                  : 'Every move shows how it changed the winning chances, yours and theirs.'}
+                  : 'After each move you make, I show the right move and how your winning chances changed.'}
               </p>
             </div>
           )}

@@ -3,8 +3,8 @@
 **Play it: https://apex1s.github.io/elo-minus-1/**
 
 A chess opening trainer. Pick a side, an opening and an opponent, then play the first 12 moves. Every
-move, yours and your opponent's, shows how it changed the **winning chances** for both sides, and on
-each of your turns a hint arrow shows the right move. The opponent never follows a script. It answers
+move, yours and your opponent's, shows how it changed the **winning chances** for both sides, and after
+each of your moves you see what the right move was. Nothing is shown before you move. The opponent never follows a script. It answers
 the way real players do, and it keeps steering you back into the positions you got wrong last time.
 
 Everything runs in your browser. No account, no server, your games stay on your device.
@@ -36,8 +36,7 @@ skill setting. 3800 is simply full strength.
 | Rule | Detail |
 | --- | --- |
 | Winning chances | Shown for both players after every move, on the nameplates, the scoresheet (+/- per move) and a running chart. They come from Stockfish's evaluation on the Lichess winning-chances curve, so a pawn matters more in an equal game than when someone is already winning. |
-| Hints | On each of your turns a brass arrow shows the move to play: your book move first, then the master main line, then Stockfish's choice. You can hide hints to play from memory. |
-| After your move | The coach says whether it was book, solid, an inaccuracy, a mistake or a blunder, and how much it moved your chances. For weaker moves a green arrow shows what to play instead. Your move stays on the board and the game goes on from there. |
+| After your move | The coach names the right move (your book move, else the master main line, else Stockfish's choice) or says you found it, grades your move (book, solid, inaccuracy, mistake, blunder) and shows how much it moved your chances. If you played something else, a green arrow shows the right move. Your move stays on the board and the game goes on from there. |
 | End | After your 12th move (or if the game ends on the board first). |
 | Play it out | From the report card you can keep playing the same game, unscored, until mate or a draw. |
 | Score | Each move earns up to 10 points times your streak bonus, scaled by its accuracy (Lichess accuracy formula). Plus `5 × moves played` and `best streak²`. The report card also shows your average accuracy and your chances after move 12. |

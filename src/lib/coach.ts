@@ -28,6 +28,8 @@ export const coach = {
   mistake: (best: string) => pick([`Hmm. ${best} was better.`, `Look at ${best} instead.`, `Slip. ${best} was the move.`]),
   blunder: (best: string) => pick([`Careful. ${best} was the move.`, `Ouch. ${best} was much better.`, `That one hurts. ${best} was needed.`]),
 
+  rightMove: (san: string, why: string) => `Right move: ${san} (${why}).`,
+  foundIt: (san: string, why: string) => `You found it: ${san} (${why}).`,
   /** "Your winning chances: 54% to 31% (-23%)". */
   chances: (before: number, after: number) => `Your winning chances: ${pct(before)} to ${pct(after)} (${signedPct(after - before)}).`,
   comboUp: (x: number) => pick([`On a roll, points now x${x}.`, `Streak bonus up to x${x}.`, `Hot hand, x${x} from here.`]),
